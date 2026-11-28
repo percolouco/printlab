@@ -805,6 +805,17 @@ async def _on_track(kind, t, ev):
             done.discard(sid)
     DB.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('low_notified',?)", (json.dumps(sorted(done)),))
     DB.commit()
+    # bobines vidées pendant le print : archivées et retirées de leur emplacement, pour que la bobine neuve
+    # mise à la place soit reconnue (puce Bambu identique) et qu'elles ne comptent plus dans le « stock bas »
+    for sid in empty - {None}:
+        try:
+            s = get_spool(sid)
+        except HTTPException:
+            continue
+        if s["remaining_weight"] <= 0.5 and not s["archived"]:
+            DB.execute("UPDATE spools SET archived=1 WHERE id=?", (sid,))
+            DB.execute("DELETE FROM slot_map WHERE spool_id=?", (sid,))
+    DB.commit()
     # fin automatique des relais utilisés : l'emplacement de relais reprend sa vraie identité
     relays = _relays()
     for e in t.get("events") or []:
@@ -1628,7 +1639,7 @@ def rfid_autolink(b):
                 if bambu is None:
                     bambu = rows("""SELECT s.id, v.name vendor, f.material, f.name, f.finish, f.color_hex, s.used_weight > 0 used, s.registered
                                     FROM spools s JOIN filaments f ON f.id=s.filament_id LEFT JOIN vendors v ON v.id=f.vendor_id
-                                    WHERE s.archived=0 AND COALESCE(s.initial_weight, f.weight, 1000) - s.used_weight > 0""")
+                                    WHERE s.archived=0 AND COALESCE(s.initial_weight, f.weight, 1000) - s.used_weight > 0.5""")
                 cands = rfid.bambu_candidates(fw, bambu)
                 # puce Bambu : plusieurs bobines identiques sont interchangeables, on garde celle déjà associée,
                 # sinon la plus probable qui n'est pas dans un autre emplacement
