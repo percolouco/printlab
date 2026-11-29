@@ -47,8 +47,13 @@ async function boot() {
       api('/slicer/api/machine-favorites').then((r) => { S.mfavs = r.names || []; }).catch(() => {})]);
     fillMachineSelect();
     const saved = loadLocal();
+    // pas d'enregistrement pendant le rechargement : un enregistrement intermédiaire (déclenché pendant qu'un gros maillage
+    // se télécharge) écrasait le projet par une version à moitié chargée, d'où des plateaux qui se vidaient
+    RESTORING++;
+    try {
     await setMachine(saved?.machine && S.machines.some((m) => m.name === saved.machine) ? saved.machine : info.default_machine, saved);
     if (saved?.objects?.length) await restoreObjects(saved.objects, saved.plates);
+    } finally { RESTORING--; clearTimeout(saveTimer); }
     loadSpools();
   } catch (e) {
     toast('Erreur au chargement : ' + e.message, 'err', 8000);
@@ -65,9 +70,10 @@ window.addEventListener('storage', (e) => {
   toast('Le slicer est ouvert dans un autre onglet ou une autre fenêtre : ses modifications remplacent le projet de celui-ci. Garde un seul onglet du slicer ouvert.', 'warn', 15000);
 });
 function loadLocal() { try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch { return null; } }
-let saveTimer = null;
+let saveTimer = null, RESTORING = 0;
 function saveLocal() {
   clearTimeout(saveTimer);
+  if (RESTORING) return;   // rechargement en cours : ne pas enregistrer un projet à moitié chargé
   saveTimer = setTimeout(() => {
     const js = JSON.stringify(snapshot());
     try { localStorage.setItem(LS_KEY, js); } catch (e) {
@@ -191,7 +197,7 @@ function nudgeSelection(dx, dy, rotDeg = 0) {
 function snapshot() {
   return {
     machine: S.machine, process: S.process, filaments: S.filaments, ov: S.ov, flush: S.flush, flushMult: S.flushMult, wipeTower: S.wipeTower, layerGcodes: S.layerGcodes, calibPost: S.calibPost, plateSettings: S.plateSettings,
-    objects: plate.serialize(), advanced: S.level > 0, level: S.level, bedType: S.bedType,
+    objects: [...plate.serialize(), ...(plate.unloaded || [])], advanced: S.level > 0, level: S.level, bedType: S.bedType,
     plates: { count: plate.plateCount, names: plate.plateNames, current: plate.current },
   };
 }
@@ -1277,14 +1283,28 @@ function insideBed(o) {
 }
 
 async function restoreObjects(objs, plates = null) {
+  RESTORING++;
+  try {
   plate.setPlates(plates?.count || 1, plates?.names || [''], plates?.current || 0);
   S.jobs = {}; showJob();
-  let lost = 0;
+  // Un objet qui ne se recharge pas (gros maillage, réseau, mémoire du navigateur) est réessayé, puis GARDÉ dans le projet
+  // enregistré : avant, il était ignoré puis effacé au premier enregistrement, et son plateau devenait vide.
+  plate.unloaded = [];
+  const errs = [];
   for (const o of objs) {
-    try { await plate.addObject(o); } catch { lost++; /* modèle supprimé du serveur ou injoignable */ }
+    let err = null;
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const n0 = plate.objects.length;
+      try { await plate.addObject(o); err = null; break; } catch (e) {
+        err = e;
+        for (const x of plate.objects.slice(n0)) plate.remove(x);   // objet ajouté à moitié avant l'erreur
+        await new Promise((r) => setTimeout(r, 800 * (attempt + 1))); }
+    }
+    if (err) { plate.unloaded.push(o); errs.push(`${o.name} : ${err.message || err}`); console.error('Objet non rechargé', o.name, err); }
   }
   renderObjectList();
-  if (lost) toast(`${lost} objet(s) n'ont pas pu être rechargés (modèle introuvable sur le serveur)`, 'warn', 10000);
+  if (errs.length) toast(`${errs.length} objet(s) pas rechargé(s), gardé(s) dans le projet (recharge la page pour réessayer) — ${errs.slice(0, 3).join(' ; ')}`, 'err', 20000);
+  } finally { RESTORING--; clearTimeout(saveTimer); }
 }
 
 // ---------- séparer / assembler (objets à plusieurs pièces) ----------

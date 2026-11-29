@@ -62,6 +62,7 @@ export async function loadGeometry(modelId, index) {
     return g;
   });
   geomCache.set(key, p);
+  p.catch(() => geomCache.delete(key));   // échec (réseau, mémoire) : on pourra réessayer
   return p;
 }
 
@@ -451,6 +452,7 @@ export class Plate {
     this.select(null);
     for (const o of [...this.objects]) this.objGroup.remove(o.group);
     this.objects = [];
+    this.unloaded = [];   // objets du projet qui n'ont pas pu être rechargés (gardés pour ne pas les perdre)
     this.hooks.onChange?.();
   }
 
