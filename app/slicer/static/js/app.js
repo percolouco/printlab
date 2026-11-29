@@ -58,13 +58,21 @@ async function boot() {
 }
 
 // ---------- état local (dernier plateau, par navigateur) ----------
+// Le projet en cours vit dans le stockage du navigateur, commun à tous les onglets : si le slicer est ouvert deux fois,
+// le dernier onglet modifié écrase l'autre. On le signale dès qu'un autre onglet enregistre.
+window.addEventListener('storage', (e) => {
+  if (e.key !== LS_KEY || !e.newValue) return;
+  toast('Le slicer est ouvert dans un autre onglet ou une autre fenêtre : ses modifications remplacent le projet de celui-ci. Garde un seul onglet du slicer ouvert.', 'warn', 15000);
+});
 function loadLocal() { try { return JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch { return null; } }
 let saveTimer = null;
 function saveLocal() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(() => {
     const js = JSON.stringify(snapshot());
-    try { localStorage.setItem(LS_KEY, js); } catch {}
+    try { localStorage.setItem(LS_KEY, js); } catch (e) {
+      toast('Projet non enregistré dans le navigateur (stockage plein ?) : exporte-le en .3mf pour ne rien perdre. ' + (e.message || ''), 'err', 10000);
+    }
     recordHistory(js);
   }, 400);
 }
@@ -135,11 +143,17 @@ function selectAll(allPlates = false) {
   plate.select(list[0]);
   renderObjectList();
 }
-function removeSelection() {
+async function removeSelection() {
   const list = selection();
+  if (!list.length) return;
+  // objets d'autres plateaux dans la sélection (Ctrl+clic, Ctrl+Maj+A) : on demande avant de les supprimer
+  const others = [...new Set(list.filter((o) => o.plate !== plate.current).map((o) => o.plate))];
+  if (others.length && !await confirm2('Supprimer des objets d\'autres plateaux ?',
+    `${list.length} objet(s) sélectionné(s), dont certains sur ${others.map((i) => i < 0 ? 'hors plateau' : 'le plateau ' + (i + 1)).join(', ')}. Les supprimer ?`, 'Supprimer', true)) return;
   S.multi.clear();
   for (const o of list) plate.remove(o);
   saveLocal();
+  toast(`${list.length} objet(s) supprimé(s) — Ctrl+Z pour annuler`);
 }
 let CLIP = [];
 function copySelection(cut = false) {
@@ -1138,7 +1152,7 @@ function renderObjectList() {
   el.innerHTML = order.map((pi) => {
     const objs = pi === null ? plate.objects : plate.objects.filter((o) => o.plate === pi);
     if (pi === -1 && !objs.length) return '';
-    const head = pi === null ? '' : `<div class="plate-head ${pi === plate.current ? 'active' : ''}" data-plate="${pi}">${pi === -1 ? '⚠ Hors plateau' : esc(plateLabel(pi))} <span class="muted small">(${objs.length})</span></div>`;
+    const head = pi === null ? '' : `<div class="plate-head ${pi === plate.current ? 'active' : ''}" data-plate="${pi}">${pi === -1 ? '⚠ Hors plateau' : `<b class="pnum">${pi + 1}</b> ${esc(plate.plateNames[pi] || `Plateau ${pi + 1}`)}`} <span class="muted small">(${objs.length})</span></div>`;
     return head + objs.map(rowHtml).join('');
   }).join('') || '<p class="muted small" style="padding:4px">Ajoute des modèles avec 📂 ou par glisser-déposer.</p>';
   if (!plate.objects.length && !multi) el.innerHTML = '<p class="muted small" style="padding:4px">Ajoute des modèles avec 📂 ou par glisser-déposer.</p>';
@@ -1178,7 +1192,7 @@ function renderObjectPanel() {
   $('obj-name').textContent = o.name;
   $('obj-plate-row').classList.toggle('hidden', plate.plateCount < 2);
   if (plate.plateCount > 1 && document.activeElement !== $('obj-plate')) {
-    $('obj-plate').innerHTML = (o.plate < 0 ? '<option value="-1">Hors plateau</option>' : '') + Array.from({ length: plate.plateCount }, (_, i) => `<option value="${i}">${esc(plateLabel(i))}</option>`).join('');
+    $('obj-plate').innerHTML = (o.plate < 0 ? '<option value="-1">Hors plateau</option>' : '') + Array.from({ length: plate.plateCount }, (_, i) => `<option value="${i}">${i + 1}${plate.plateNames[i] ? ' · ' + esc(plate.plateNames[i]) : ''}</option>`).join('');
     $('obj-plate').value = o.plate;
   }
   set('pos-x', g.position.x); set('pos-y', g.position.y); set('pos-z', g.position.z);
@@ -1265,10 +1279,12 @@ function insideBed(o) {
 async function restoreObjects(objs, plates = null) {
   plate.setPlates(plates?.count || 1, plates?.names || [''], plates?.current || 0);
   S.jobs = {}; showJob();
+  let lost = 0;
   for (const o of objs) {
-    try { await plate.addObject(o); } catch { /* modèle supprimé du serveur */ }
+    try { await plate.addObject(o); } catch { lost++; /* modèle supprimé du serveur ou injoignable */ }
   }
   renderObjectList();
+  if (lost) toast(`${lost} objet(s) n'ont pas pu être rechargés (modèle introuvable sur le serveur)`, 'warn', 10000);
 }
 
 // ---------- séparer / assembler (objets à plusieurs pièces) ----------

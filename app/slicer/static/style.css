@@ -266,6 +266,8 @@ table.flush input { width: 64px; }
 .plate-head { padding: 5px 6px 3px; font-size: 11.5px; font-weight: 600; color: var(--muted); cursor: pointer; border-top: 1px solid var(--line); }
 .plate-head:first-child { border-top: 0; }
 .plate-head.active { color: var(--accent2); }
+.plate-head .pnum { display: inline-block; min-width: 18px; margin-right: 4px; padding: 0 4px; border-radius: 4px; text-align: center; background: var(--line); color: var(--text); font-weight: 700; }
+.plate-head.active .pnum { background: var(--accent); color: #fff; }
 table.cmp { width: 100%; border-collapse: collapse; font-size: 12px; }
 table.cmp th, table.cmp td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; word-break: break-word; }
 table.cmp td.v { font-family: ui-monospace, monospace; max-width: 220px; }
