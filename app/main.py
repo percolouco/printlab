@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
-from . import db, eta, images, invoices, modelsearch, notify, rfid, rfid_writer, workshop
+from . import db, eta, images, invoices, macros, modelsearch, notify, rfid, rfid_writer, workshop
 from .backups import Backups
 from .boxheat import BoxHeat
 from .gfiles import GFiles
@@ -1529,6 +1529,21 @@ async def _fw_latest():
         data = _fw_cache["data"] or []
     _fw_cache.update(t=time.time(), data=data)
     return data
+
+
+# ---------- macros de l'imprimante traduites en français (lecture seule, voir macros.py) ----------
+_macro_cache = {"t": 0.0, "data": None}
+
+
+@app.get("/api/macros")
+async def macros_list(fresh: bool = False):
+    if fresh or not _macro_cache["data"] or time.time() - _macro_cache["t"] > 300:
+        try:
+            m, km, sv = await macros.collect(mr)
+        except Exception as e:
+            raise HTTPException(502, f"Imprimante injoignable : {e}")
+        _macro_cache.update(t=time.time(), data=await asyncio.to_thread(macros.build, m, km, sv))
+    return {"macros": _macro_cache["data"], "read_at": _macro_cache["t"], "heat_rate": macros.HEAT_RATE}
 
 
 @app.get("/api/workshop")

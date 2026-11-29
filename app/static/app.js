@@ -990,6 +990,51 @@ routes.rfid = async (el, rest) => {
 const rfSig = s => s ? `${esc(s.vendor)} · ${esc(s.filament)} <span class="sw" style="background:${esc(s.color)}"></span>` : '–';
 
 
+// ---------- macros de l'imprimante, traduites en français (lecture seule) ----------
+const MAC_CATS = [['écran', 'Fonctions de l\'écran'], ['box', 'Box et filament'], ['impression', 'Impression'], ['utilitaire', 'Utilitaires'], ['autre', 'Autres macros'], ['interne', 'Macros internes (_…)']];
+const MAC_ICON = {heat: '🔥', move: '↔', extrude: '⬇', retract: '⬆', wait: '⏱', fan: '🌀', call: '▶', native: '⚙', home: '⌂', print: '⏸', detail: '·', other: '•', param: '✎', if: '❓', loop: '🔁'};
+const secs = t => t == null ? '' : t < 60 ? `${String(Math.round(t * 10) / 10).replace('.', ',')} s` : `${Math.floor(t / 60)} min ${String(Math.round(t % 60)).padStart(2, '0')}`;
+let MAC = null, macDetail = false, macSrc = false;
+routes.macros = async (el, rest) => {
+  if (!MAC) { el.innerHTML = '<p class="mut">Lecture des macros de l\'imprimante…</p>'; MAC = await api('/macros'); }
+  const by = Object.fromEntries(MAC.macros.map(m => [m.name.toLowerCase(), m]));
+  const cur = by[(decodeURIComponent(rest[0] || '') || 'm603').toLowerCase()] || MAC.macros[0];
+  const q = (sessionStorage.getItem('pl-mac-q') || '').toLowerCase();
+  const list = MAC_CATS.map(([k, label]) => {
+    const ms = MAC.macros.filter(m => m.cat === k && (!q || (m.name + ' ' + (m.title || '')).toLowerCase().includes(q)));
+    if (!ms.length) return '';
+    return `<details ${k === 'interne' && !q ? '' : 'open'}><summary class="mut sm">${label} (${ms.length})</summary>${ms.map(m => `<a class="macl ${m === cur ? 'on' : ''}" href="#/macros/${encodeURIComponent(m.name)}"><b>${esc(m.title || m.name)}</b>${m.title ? `<span class="mut sm">${esc(m.name)}</span>` : ''}</a>`).join('')}</details>`;
+  }).join('');
+  const stepHtml = (s, depth, seen) => {
+    if (s.cat === 'detail' && !macDetail) return '';
+    const t = s.t != null ? `<span class="mact">${secs(s.t)}${s.tvar ? ' ~' : ''}</span>` : s.tvar ? '<span class="mact mut" title="Durée variable">variable</span>' : '';
+    let inner = '';
+    if (s.steps) inner = `<div class="macsub">${s.steps.map(x => stepHtml(x, depth + 1, seen)).join('') || '<div class="mut sm">(rien)</div>'}</div>`;
+    if (s.native) inner = `<div class="macsub nat">${s.native.map(n => `<div class="macs"><span class="maci">⚙</span><span>${esc(n)}</span></div>`).join('')}</div>`;
+    const callee = s.call && by[s.call.toLowerCase()];
+    const open = callee && depth < 4 && !seen.has(callee.name);
+    const sub = open ? `<details class="maccall"><summary>voir le détail de ${esc(callee.name)}</summary><div class="macsub">${callee.steps.map(x => stepHtml(x, depth + 1, new Set([...seen, callee.name]))).join('')}</div></details>` : '';
+    return `<div class="macs mk-${s.cat || s.kind || 'x'}"><span class="maci">${MAC_ICON[s.cat] || MAC_ICON[s.kind] || '•'}</span><span class="mactx">${esc(s.text)}${s.tnote ? ` <span class="mut sm">(${esc(s.tnote)})</span>` : ''}${s.unknown ? ` <span class="mut sm" title="Valeur connue seulement à l'exécution">(valeur à l'exécution : ${esc(s.unknown.join(', '))})</span>` : ''}${macDetail && s.code ? ` <code class="sm">${esc(s.code)}</code>` : ''}</span>${t}</div>${inner}${sub}`;
+  };
+  const NL = {gain: ['⚡', 'Gain de temps possible'], why: ['💡', 'Pourquoi'], check: ['🔎', 'À vérifier'], info: ['ℹ', 'Bon à savoir']};
+  const [tot, unk] = cur.total || [0, false];
+  el.innerHTML = `<div class="bar"><h1 style="margin:0">Macros de l'imprimante</h1><span class="sp"></span><span class="mut sm">Lu sur l'imprimante ${dt(MAC.read_at)} · lecture seule</span><button class="btn small" id="macre">Relire</button></div>
+  <p class="mut sm">Chaque ligne de G-code est traduite en français. Les durées sont des estimations : mouvements calculés avec l'accélération, chauffe ≈ ${String(MAC.heat_rate).replace('.', ',')} °C/s. Les fonctions de la Box (charger, décharger, changer de couleur) sont en partie dans le code compilé de QIDI : leur détail vient de l'analyse du 18/11.</p>
+  <div class="macg"><div class="card macn"><input id="macq" placeholder="Chercher une macro…" value="${esc(q)}" style="width:100%">${list}</div>
+  <div class="card"><div class="bar" style="margin:0"><h2 style="margin:0">${esc(cur.title || cur.name)}</h2><span class="sp"></span><span class="tag">${esc(cur.name)}</span></div>
+    ${cur.info ? `<p class="mut">${esc(cur.info)}</p>` : ''}
+    <p><b>Durée estimée : ${secs(tot) || '–'}</b>${unk ? ' <span class="mut sm">+ étapes à durée variable (mise à l\'origine, Box, chauffe…)</span>' : ''}</p>
+    ${cur.notes.length ? `<div class="macnotes">${cur.notes.map(n => `<div class="macnote ${n.level}"><b>${NL[n.level][0]} ${NL[n.level][1]}</b>${n.code ? ` <code class="sm">${esc(n.code)}</code>` : ''}<div>${esc(n.text)}</div></div>`).join('')}</div>` : ''}
+    <div class="row" style="gap:14px;margin:10px 0"><label class="sm"><input type="checkbox" id="macdet" ${macDetail ? 'checked' : ''}> Détails techniques (compteurs, messages, écran) + code</label><label class="sm"><input type="checkbox" id="macsrc" ${macSrc ? 'checked' : ''}> Code source complet</label></div>
+    <div class="macsteps">${cur.steps.map(s => stepHtml(s, 0, new Set([cur.name]))).join('')}</div>
+    ${macSrc ? `<pre class="macpre">${esc(cur.source)}</pre>` : ''}
+    <p class="mut sm" style="margin-top:14px">Rien n'est modifié ici. Pour appliquer une optimisation, demande-la : elle sera testée hors impression, avec une sauvegarde de la config.</p></div></div>`;
+  $('#macq').oninput = e => { sessionStorage.setItem('pl-mac-q', e.target.value); clearTimeout(window._macq); window._macq = setTimeout(() => { route().then(() => { const i = $('#macq'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }); }, 250); };
+  $('#macdet').onchange = e => { macDetail = e.target.checked; route(); };
+  $('#macsrc').onchange = e => { macSrc = e.target.checked; route(); };
+  $('#macre').onclick = () => act(async () => { MAC = await api('/macros?fresh=true'); route(); }, 'Macros relues');
+};
+
 // ---------- atelier : entretien, firmware, santé, mods et astuces (sources : wikis QIDI et communautaire) ----------
 routes.workshop = async (el) => {
   const d = await api('/workshop');
