@@ -1285,7 +1285,7 @@ async def box_heat():
 async def box_heat_start(body: dict = Body(...)):
     """Démarre le chauffage de séchage de la Box (seule écriture vers l'imprimante, voir boxheat.py)."""
     try:
-        await BOXHEAT.start(body.get("temp", 50), body.get("hours", 4), body.get("hum_stop", 15))
+        await BOXHEAT.start(body.get("temp", 45), body.get("hours", 4), body.get("hum_stop", 15))
     except PermissionError as e:
         raise HTTPException(409, str(e))
     except ValueError as e:
@@ -1959,7 +1959,7 @@ async def gfiles_print(body: dict = Body(...)):
         cur = BOXHEAT.load()
         try:
             if not (mode == "before" and cur.get("active")):    # séchage déjà en cours : on attend sa fin
-                await BOXHEAT.start(dry.get("temp", 50), dry.get("hours", 4), dry.get("hum_stop", 0 if mode == "during" else 15))
+                await BOXHEAT.start(dry.get("temp", 45), dry.get("hours", 4), dry.get("hum_stop", 0 if mode == "during" else 15))
         except ValueError as e:
             raise HTTPException(400, str(e))
         except Exception as e:

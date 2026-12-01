@@ -881,7 +881,7 @@ routes.box = async (el) => {
     <p class="mut sm" style="margin:0 0 10px">Chauffe uniquement la Box (rien d'autre n'est modifié sur l'imprimante : pas de rotation des bobines).</p>
     ${hp.active ? `<div style="margin-bottom:10px"><span class="tag ok">séchage en cours</span> consigne <b>${fmt(hp.target, 0)} °C</b> · reste <b>${Math.floor((hp.remaining_s || 0) / 3600)} h ${String(Math.floor((hp.remaining_s || 0) % 3600 / 60)).padStart(2, '0')}</b> · arrêt auto sous ${fmt(hp.hum_stop, 0)} % RH</div>
       <button class="btn primary" id="heatstop">Arrêter le séchage</button>`
-    : `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end"><label>Température (°C)<br><input type="number" id="heatt" min="30" max="65" step="1" value="50" style="width:90px"></label>
+    : `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end"><label>Température (°C)<br><input type="number" id="heatt" min="30" max="65" step="5" value="45" style="width:90px"></label>
       <label>Durée max (h)<br><input type="number" id="heath" min="0.25" max="24" step="0.25" value="4" style="width:90px"></label>
       <label>Arrêt si humidité ≤ (%)<br><input type="number" id="heatu" min="0" max="100" step="1" value="15" style="width:90px"></label>
       <button class="btn primary" id="heatgo">Démarrer le séchage</button></div>
@@ -1285,7 +1285,7 @@ async function mapDialog(title, intro, fl, okLabel, opts = {}) {
     };
     // séchage de la Box avant ou pendant l'impression
     const D = M.querySelector('.pdry'), mats = tools.map(x => dryOf(x.type)).filter(Boolean);
-    const dDef = mats.length ? {temp: Math.min(...mats.map(m => m[1])), hours: Math.max(...mats.map(m => m[2]))} : {temp: 50, hours: 4};
+    const dDef = mats.length ? {temp: Math.min(...mats.map(m => m[1])), hours: Math.max(...mats.map(m => m[2]))} : {temp: 45, hours: 4};
     const dry = {mode: 'none', temp: dDef.temp, hours: dDef.hours, hum_stop: 15};
     const hum = box.humidity != null ? +box.humidity : null, pend = heat.pending_print;
     const renderDry = () => {
@@ -1295,7 +1295,7 @@ async function mapDialog(title, intro, fl, okLabel, opts = {}) {
         ${hum != null && hum >= 30 && dry.mode === 'none' ? `<p class="sm" style="color:var(--warn);margin:4px 0">⚠ Humidité élevée dans la Box : un séchage est conseillé.</p>` : ''}
         <div class="chips">${chip('none', 'Pas de séchage')}${chip('before', 'Sécher avant')}${chip('during', 'Sécher pendant')}</div>
         ${pend ? `<p class="mut sm">Une impression attend déjà la fin d'un séchage (${esc(flName(pend.path))}).</p>` : ''}
-        ${dry.mode === 'none' ? '' : `<div class="pdry-f"><label>Température<br><input type="number" data-dk="temp" min="30" max="65" step="1" value="${dry.temp}"> °C</label>
+        ${dry.mode === 'none' ? '' : `<div class="pdry-f"><label>Température<br><input type="number" data-dk="temp" min="30" max="65" step="5" value="${dry.temp}"> °C</label>
           ${dry.mode === 'before' ? `<label>Durée max<br><input type="number" data-dk="hours" min="0.25" max="24" step="0.25" value="${dry.hours}"> h</label>
           <label>Ou dès l'humidité ≤<br><input type="number" data-dk="hum_stop" min="0" max="100" step="1" value="${dry.hum_stop}"> %</label>` : ''}</div>
           <p class="mut sm" style="margin:6px 0 0">${dry.mode === 'before'

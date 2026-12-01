@@ -5,6 +5,9 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Modifié
+- Séchage de la Box : température réglable par pas de 5 °C ; valeur par défaut 45 °C (adaptée au PLA) au lieu de 50 °C.
+
 ### Corrigé
 - Box : une bobine associée à la main à un emplacement n'est plus remplacée par l'association automatique quand la Box
   garde les infos de la bobine précédente (puce RFID illisible ou arrachée). L'association automatique reprend dès que la
