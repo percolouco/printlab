@@ -1394,8 +1394,28 @@ def box_slot(slot: int, body: dict = Body(...)):
     if sid:
         get_spool(sid)
         DB.execute("INSERT INTO slot_map(slot,spool_id) VALUES(?,?)", (slot, sid))
+    # choix manuel prioritaire sur l'association automatique tant que la Box annonce la même chose
+    # (puce illisible ou arrachée : la Box garde les infos de la bobine précédente)
+    _manual_set(slot, "")
     DB.commit()
     return {"ok": True}
+
+
+def _manual():
+    r = row("SELECT value FROM settings WHERE key='slot_manual'")
+    try:
+        return {int(k): v for k, v in json.loads(r["value"]).items()} if r else {}
+    except (ValueError, TypeError, AttributeError):
+        return {}
+
+
+def _manual_set(slot, sig):
+    m = _manual()
+    if sig is None:
+        m.pop(slot, None)
+    else:
+        m[slot] = sig
+    DB.execute("INSERT OR REPLACE INTO settings(key,value) VALUES('slot_manual',?)", (json.dumps({str(k): v for k, v in m.items()}),))
 
 
 @app.post("/api/box/slots/{slot}/sync")
@@ -1641,10 +1661,22 @@ def rfid_autolink(b):
     auto = get_settings().get("rfid_autolink", True)
     changed = False
     read = {}
+    manual = _manual()
     for i in range(4):
         fw = _rfid_fw(b, i)
         if not b.get(f"box0_box_inserted_{i}"):
             continue
+        if i in manual:
+            # association choisie à la main : on ne la remplace que si la Box annonce autre chose qu'au moment du choix
+            sig = json.dumps([fw["vendor"], fw["filament"], fw["type"], fw["color"]])
+            if manual[i] in ("", sig):
+                if manual[i] == "":
+                    _manual_set(i, sig)
+                    changed = True
+                out[i] = {"rfid_manual": True}
+                continue
+            _manual_set(i, None)
+            changed = True
         if fw["from_rfid"]:
             read[i] = [t["spool_id"] for t in tags if rfid.matches(json.loads(t["sig"] or "{}"), fw)]
         # puces Bambu (micrologiciel Valve Oil) : le firmware QIDI ne lève pas info_from_rfid pour elles,

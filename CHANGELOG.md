@@ -3,6 +3,13 @@
 Toutes les évolutions notables de PrintLab. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/),
 versions selon [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Corrigé
+- Box : une bobine associée à la main à un emplacement n'est plus remplacée par l'association automatique quand la Box
+  garde les infos de la bobine précédente (puce RFID illisible ou arrachée). L'association automatique reprend dès que la
+  Box annonce autre chose (nouvelle puce lue, synchronisation).
+
 ## [1.3.0] — 2026-11-21
 
 ### Ajouté
