@@ -6,6 +6,7 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Réglages partagés entre appareils : le thème, la période du tableau de bord, les réglages du Slicer (langue, panneaux repliés, raccourcis) et le projet en cours du Slicer sont maintenant enregistrés sur le serveur (`/api/prefs`). On les retrouve sur n'importe quel PC ou téléphone. Quand ils diffèrent, c'est la modification la plus récente qui gagne. Un projet Slicer vide n'écrase jamais un projet qui contient des objets.
 - Séchage : « chauffe douce ». La température de la résistance de la Box est plafonnée à la consigne + 15 °C (70 °C au maximum). Le chauffage est coupé au-delà de ce plafond, puis relancé quand elle est redescendue de 8 °C. Auparavant, l'air soufflé sur les bobines dépassait 100 °C pour une consigne de 45 °C.
 
 ### Modifié

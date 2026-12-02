@@ -35,6 +35,7 @@ CREATE TABLE IF NOT EXISTS tracks(
   id INTEGER PRIMARY KEY, filename TEXT, started REAL, ended REAL, status TEXT, last_fu REAL DEFAULT 0,
   slots_mm TEXT DEFAULT '{}', slot_map TEXT DEFAULT '{}', partial INTEGER DEFAULT 0, applied INTEGER DEFAULT 0, parts TEXT);
 CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS ui_prefs(key TEXT PRIMARY KEY, value TEXT, t REAL NOT NULL);
 CREATE TABLE IF NOT EXISTS rfid_tags(
   spool_id INTEGER PRIMARY KEY REFERENCES spools(id) ON DELETE CASCADE, material INTEGER, color INTEGER, vendor INTEGER,
   sig TEXT, uid TEXT, written TEXT);

@@ -77,7 +77,7 @@ async def index():
     # {{v}} = empreinte des fichiers de traduction partagés avec PrintLab (/static/i18n*.js) pour forcer leur rechargement
     shared = STATIC_DIR.parent.parent / "static"
     try:
-        v = format(int(max((shared / f).stat().st_mtime for f in ("i18n.js", "i18n-en.js"))), "x")
+        v = format(int(max((shared / f).stat().st_mtime for f in ("i18n.js", "i18n-en.js", "prefsync.js"))), "x")
     except OSError:
         v = "0"
     html = (STATIC_DIR / "index.html").read_text().replace("{{v}}", v)

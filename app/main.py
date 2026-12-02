@@ -152,6 +152,50 @@ def apple_icon():
     return FileResponse(STATIC_DIR / "icons" / "apple-touch-icon.png", media_type="image/png")
 
 
+# ---------- préférences d'affichage partagées entre appareils ----------
+# Le navigateur garde une copie (localStorage) ; static/prefsync.js la synchronise avec ce stockage serveur, clé par
+# clé, la plus récente gagnant (horodatage côté client). Seules les clés listées ici sont acceptées.
+UI_PREF_KEYS = {"pl-theme", "pl-dash-days", "pl-msites", "slicer-lang", "slicer-folded",
+                "slicer-keymap", "slicer-tour-done", "orca-web-state-v1"}
+UI_PREF_MAX = 20 * 1024 * 1024
+
+
+def _project_objects(v):
+    try:
+        return len((json.loads(v) or {}).get("objects") or [])
+    except (ValueError, TypeError, AttributeError):
+        return 0
+
+
+@app.get("/api/prefs")
+def prefs_get():
+    return {r["key"]: {"v": r["value"], "t": r["t"]} for r in rows("SELECT key, value, t FROM ui_prefs")}
+
+
+@app.put("/api/prefs")
+def prefs_put(body: dict = Body(...)):
+    done = {}
+    for k, item in body.items():
+        if k not in UI_PREF_KEYS or not isinstance(item, dict):
+            continue
+        v, t = item.get("v"), item.get("t")
+        if not isinstance(t, (int, float)) or (v is not None and (not isinstance(v, str) or len(v) > UI_PREF_MAX)):
+            continue
+        cur = row("SELECT t, value FROM ui_prefs WHERE key=?", (k,))
+        if cur and cur["t"] >= t:
+            continue        # le serveur a déjà plus récent (autre appareil)
+        if k == "orca-web-state-v1" and cur and not _project_objects(v) and _project_objects(cur["value"]):
+            continue        # un projet Slicer vide (nouvel appareil) n'écrase jamais un projet qui a des objets
+        if v is None:
+            DB.execute("DELETE FROM ui_prefs WHERE key=?", (k,))
+            DB.execute("INSERT INTO ui_prefs(key, value, t) VALUES(?, NULL, ?)", (k, t))
+        else:
+            DB.execute("INSERT INTO ui_prefs(key, value, t) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value, t=excluded.t", (k, v, t))
+        done[k] = t
+    DB.commit()
+    return {"saved": done}
+
+
 @app.get("/login")
 def login_page():
     html = (STATIC_DIR / "login.html").read_text().replace("{{v}}", _asset_version())
@@ -2728,7 +2772,7 @@ def invoice_del(iid: int):
 
 def _asset_version():
     """Empreinte des fichiers statiques : change à chaque mise à jour, le navigateur recharge alors app.js / style.css."""
-    return format(int(max((STATIC_DIR / f).stat().st_mtime for f in ("app.js", "style.css", "themes.css", "i18n.js", "i18n-en.js"))), "x")
+    return format(int(max((STATIC_DIR / f).stat().st_mtime for f in ("app.js", "style.css", "themes.css", "i18n.js", "i18n-en.js", "prefsync.js"))), "x")
 
 
 @app.get("/")
