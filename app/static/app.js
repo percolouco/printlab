@@ -878,8 +878,9 @@ routes.box = async (el) => {
         return {empty: s.empty, loaded: s.loaded, col: s.col || '8b93a7', frac, low: !!(x && x.low), lowTxt: x ? g(x.remaining_weight) : '',
           title: `${slotName(s.slot)}${s.empty ? ' : vide' : x ? ` : ${x.vendor_name} ${x.filament_name} · ${g(x.remaining_weight)}` : ''}`}; }))}</div></div>
   <div class="card" id="heatc"><h2 style="margin:0 0 6px">Séchage de la Box</h2>
-    <p class="mut sm" style="margin:0 0 10px">Chauffe uniquement la Box (rien d'autre n'est modifié sur l'imprimante : pas de rotation des bobines).</p>
+    <p class="mut sm" style="margin:0 0 10px">Chauffe uniquement la Box (pas de rotation des bobines). Chauffe douce : l'air soufflé sur les bobines est plafonné à consigne + 15 °C.</p>
     ${hp.active ? `<div style="margin-bottom:10px"><span class="tag ok">séchage en cours</span> consigne <b>${fmt(hp.target, 0)} °C</b> · reste <b>${Math.floor((hp.remaining_s || 0) / 3600)} h ${String(Math.floor((hp.remaining_s || 0) % 3600 / 60)).padStart(2, '0')}</b> · arrêt auto sous ${fmt(hp.hum_stop, 0)} % RH</div>
+      ${hp.elem_temp != null ? `<div class="mut sm" style="margin:-4px 0 10px">Air soufflé (résistance) <b>${fmt(hp.elem_temp, 0)} °C</b> · plafond ${fmt(hp.elem_limit, 0)} °C${hp.throttled ? ' · <span class="tag">pause chauffe douce</span>' : ''}</div>` : ''}
       <button class="btn primary" id="heatstop">Arrêter le séchage</button>`
     : `<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end"><label>Température (°C)<br><input type="number" id="heatt" min="30" max="65" step="5" value="45" style="width:90px"></label>
       <label>Durée max (h)<br><input type="number" id="heath" min="0.25" max="24" step="0.25" value="4" style="width:90px"></label>

@@ -5,6 +5,9 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 
 ## [Non publié]
 
+### Ajouté
+- Séchage : « chauffe douce ». La température de la résistance de la Box est plafonnée à la consigne + 15 °C (70 °C au maximum). Le chauffage est coupé au-delà de ce plafond, puis relancé quand elle est redescendue de 8 °C. Auparavant, l'air soufflé sur les bobines dépassait 100 °C pour une consigne de 45 °C.
+
 ### Modifié
 - Séchage de la Box : température réglable par pas de 5 °C ; valeur par défaut 45 °C (adaptée au PLA) au lieu de 50 °C.
 
