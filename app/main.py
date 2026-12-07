@@ -254,7 +254,7 @@ MENU_KEYS = ("printer", "box", "spools", "invoices", "models", "slicer", "worksh
 SETTING_DEFAULTS = {"currency": "EUR", "round_prices": False, "base_url": "", "low_threshold": 100, "moonraker_url": "", "spoolman_url": "", "auto_deduct": True,
                     "extra_fields_spool": [], "extra_fields_filament": [], "extra_fields_vendor": [], "materials": [], "hidden_menus": [],
                     "rfid_writer": "", "rfid_autolink": True, "printer_write": False,
-                    "notify_services": [], "alerts": {"print_done": True, "print_failed": True, "paused": True, "runout": True, "low": True, "relay_end": True},
+                    "notify_services": [], "ha_alerts": True, "alerts": {"print_done": True, "print_failed": True, "paused": True, "runout": True, "low": True, "relay_end": True},
                     "elec_cost_entity": "", "elec_energy_entities": []}
 
 
@@ -315,6 +315,8 @@ def settings_put(body: dict = Body(...)):
             v = [str(x).strip() for x in (v or []) if str(x).strip()]
         if k == "notify_services":
             v = [str(x).strip() for x in (v or []) if re.fullmatch(r"(notify|rest_command|script)\.[a-z0-9_]+", str(x).strip())]
+        if k == "ha_alerts":
+            v = bool(v)
         if k == "alerts":
             v = {a: bool((v or {}).get(a, True)) for a in ALERT_KINDS}
         if k == "materials":
@@ -820,7 +822,7 @@ async def alert(kind, title, message, url="/"):
     if not st["alerts"].get(kind, True):
         return
     errs = await PUSH.send(title, message, url)
-    if st["notify_services"]:
+    if st["ha_alerts"] and st["notify_services"]:
         errs += await notify.send(st["notify_services"], title, message)
     if errs:
         print("alerte non envoyée :", errs, flush=True)
@@ -1081,10 +1083,11 @@ async def timelapse_cleanup(body: dict = Body(...)):
 @app.post("/api/alerts/test")
 async def alerts_test():
     st = get_settings()
-    if not st["notify_services"] and not PUSH.count():
+    ha = st["ha_alerts"] and st["notify_services"]
+    if not ha and not PUSH.count():
         raise HTTPException(400, "Aucun canal configuré")
     errs = await PUSH.send("🧪 Test PrintLab", "Les alertes de PrintLab arrivent bien ici.")
-    if st["notify_services"]:
+    if ha:
         errs += await notify.send(st["notify_services"], "🧪 Test PrintLab", "Les alertes de PrintLab arrivent bien ici.")
     return {"errors": errs}
 

@@ -1650,6 +1650,7 @@ routes.settings = async (el) => {
     ${row('Adresse de Spoolman', 'Uniquement pour importer une ancienne base Spoolman, ex. 192.168.1.10:7912', `<input id="smurl" value="${esc(S.spoolman_url)}" placeholder="192.168.1.10:7912" style="width:200px">`)}</div>
   <div class="sec">Alertes</div><div class="box">
     ${row('Notifications sur cet appareil', 'PrintLab envoie lui-même les alertes à ce téléphone ou ce navigateur, sans Home Assistant. Sur iPhone : ouvre d\'abord PrintLab depuis l\'écran d\'accueil (Partager → Sur l\'écran d\'accueil).', '<span id="push"><span class="mut">…</span></span>')}
+    ${row('Alertes via Home Assistant', 'Envoie aussi les alertes sur les canaux Home Assistant ci-dessous. Désactivé : seules les notifications des appareils abonnés partent (les canaux restent enregistrés).', `<label class="sw2"><input type="checkbox" id="haal" ${S.ha_alerts !== false ? 'checked' : ''}><i></i></label>`)}
     ${row('Canaux Home Assistant (facultatif)', 'En plus des notifications ci-dessus, les alertes peuvent passer par Home Assistant. Un service par ligne : rest_command.… (Discord) ou notify.… (téléphone).', `<textarea id="nsvc" rows="2" style="width:300px">${esc((S.notify_services || []).join('\n'))}</textarea>`)}
     ${[['print_done', 'Impression terminée', 'Le print vient de se terminer normalement (avec sa durée)'],
        ['print_failed', 'Impression en erreur ou annulée', 'Le print s\'est arrêté avant la fin : erreur de l\'imprimante ou annulation'],
@@ -1684,6 +1685,8 @@ routes.settings = async (el) => {
   $('#mrurl').onchange = e => act(async () => { await putSetting('moonraker_url', e.target.value.trim()); e.target.value = S.moonraker_url || e.target.value; }, 'Enregistré');
   $('#smurl').onchange = e => act(async () => { await putSetting('spoolman_url', e.target.value.trim()); e.target.value = S.spoolman_url || e.target.value; }, 'Enregistré');
   $('#mrtest').onclick = async () => { $('#mrres').textContent = '…'; try { const r = await api('/printer/test', {method: 'POST', body: {url: $('#mrurl').value}}); $('#mrres').textContent = r.ok ? `✓ ${r.hostname || 'connecté'} · Klipper ${r.klippy}` : `✗ ${r.error}`; } catch (e) { $('#mrres').textContent = '✗ ' + e.message; } };
+  $('#haal').onchange = e => act(async () => { await putSetting('ha_alerts', e.target.checked); $('#nsvc').disabled = !e.target.checked; }, 'Enregistré');
+  $('#nsvc').disabled = S.ha_alerts === false;
   $('#nsvc').onchange = e => act(() => putSetting('notify_services', e.target.value.split(/[\s,]+/).filter(Boolean)), 'Enregistré');
   el.querySelectorAll('[data-al]').forEach(c => c.onchange = () => act(() => putSetting('alerts', Object.fromEntries([...el.querySelectorAll('[data-al]')].map(x => [x.dataset.al, x.checked]))), 'Enregistré'));
   $('#ntest').onclick = async () => { $('#nres').textContent = '…'; try { const r = await api('/alerts/test', {method: 'POST'}); $('#nres').textContent = r.errors.length ? '✗ ' + r.errors.join(' · ') : '✓ envoyé'; } catch (e) { $('#nres').textContent = '✗ ' + e.message; } };

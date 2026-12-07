@@ -2148,6 +2148,8 @@ window.PL_EN = {
 "Notifications sur cet appareil": "Notifications on this device",
 "PrintLab envoie lui-même les alertes à ce téléphone ou ce navigateur, sans Home Assistant. Sur iPhone : ouvre d'abord PrintLab depuis l'écran d'accueil (Partager → Sur l'écran d'accueil).": "PrintLab sends alerts to this phone or browser by itself, without Home Assistant. On iPhone: first open PrintLab from the Home Screen (Share → Add to Home Screen).",
 "Canaux Home Assistant (facultatif)": "Home Assistant channels (optional)",
+"Alertes via Home Assistant": "Alerts through Home Assistant",
+"Envoie aussi les alertes sur les canaux Home Assistant ci-dessous. Désactivé : seules les notifications des appareils abonnés partent (les canaux restent enregistrés).": "Also sends alerts to the Home Assistant channels below. Off: only subscribed devices get notified (the channels stay saved).",
 "En plus des notifications ci-dessus, les alertes peuvent passer par Home Assistant. Un service par ligne : rest_command.… (Discord) ou notify.… (téléphone).": "In addition to the notifications above, alerts can go through Home Assistant. One service per line: rest_command.… (Discord) or notify.… (phone).",
 "Le print vient de se terminer normalement (avec sa durée)": "The print just finished normally (with its duration)",
 "Impression en erreur ou annulée": "Print failed or cancelled",
