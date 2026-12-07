@@ -85,7 +85,7 @@ class Tracker:
         self.check = None
         self.error = None
         self.last_seen = None
-        self.hook = hook       # hook(kind, track, event) : « runout » pendant le print, « closed » à la fin (alertes, fin de relais)
+        self.hook = hook       # hook(kind, track, event) : « runout » / « paused » / « resumed » pendant le print, « closed » à la fin (ev = {state})
 
     def _emit(self, kind, t, ev=None):
         if self.hook:
@@ -186,7 +186,7 @@ class Tracker:
             self.check = (t["id"], t["filename"])     # l'état final n'a pas été vu : on le lira dans l'historique Moonraker
         if self.settings_fn().get("auto_deduct", True):
             self.apply(t["id"])
-        self._emit("closed", t)
+        self._emit("closed", t, {"state": state})
 
     def step(self, status):
         """Traite un échantillon Moonraker (dict status). Pure lecture + écritures dans la base PrintLab."""
@@ -197,6 +197,8 @@ class Tracker:
         if state in ACTIVE:
             if self.cur is None:
                 self._open(ps, fu)
+            elif state != getattr(self, "last_state", state):     # passage en pause / reprise pendant le print
+                self._emit("paused" if state == "paused" else "resumed", self.cur)
             changed = advance(self.cur, fu, box.get("loaded_slot"), bool(box.get("is_tool_change")))
             if watch_runout(self.cur, ((status.get("save_variables") or {}).get("variables"))):
                 changed = True
@@ -205,6 +207,7 @@ class Tracker:
                 self._save(self.cur)
         elif self.cur is not None and state in ENDED:
             self._close(state)
+        self.last_state = state
 
     async def _fix_status(self, base):
         tid, name = self.check

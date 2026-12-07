@@ -27,6 +27,43 @@ const ETA_SRC = {slicer: 'Estimation du slicer', progression: 'Extrapolée depui
 const dur = s => { if (!s) return '–'; s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h ? `${h} h ${String(m).padStart(2, '0')}` : `${m} min`; };
 const dt = t => t ? new Date(typeof t === 'number' ? t * 1000 : t).toLocaleString((window.PL_LOCALE || 'fr-FR'), {dateStyle: 'short', timeStyle: 'short'}) : '–';
 
+// ---------- notifications Web Push de cet appareil (Paramètres → Alertes) ----------
+const b64key = s => { const b = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from(b, c => c.charCodeAt(0)); };
+async function pushSub() { const r = await navigator.serviceWorker.ready; return r.pushManager.getSubscription(); }
+async function pushUI(box) {
+  if (!box) return;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
+    box.innerHTML = `<span class="mut">${ios ? 'Ouvre PrintLab depuis son icône sur l\'écran d\'accueil (iOS 16.4 ou plus) pour activer les notifications.' : 'Ce navigateur ne gère pas les notifications.'}</span>`;
+    return;
+  }
+  let sub = null;
+  try { sub = await pushSub(); } catch {}
+  if (Notification.permission === 'denied') {
+    box.innerHTML = `<span class="mut">Notifications refusées pour PrintLab : autorise-les dans les réglages ${ios ? 'de l\'iPhone (Réglages → Notifications → PrintLab)' : 'du navigateur'}.</span>`;
+    return;
+  }
+  box.innerHTML = sub
+    ? '<button class="btn" id="pushtest">Tester sur cet appareil</button> <button class="btn" id="pushoff">Désactiver</button> <span id="pushres" class="mut">✓ activées</span>'
+    : '<button class="btn primary" id="pushon">Activer</button> <span id="pushres" class="mut"></span>';
+  const res = m => { const s = $('#pushres'); if (s) s.textContent = m; };
+  if (!sub) $('#pushon').onclick = async () => {
+    res('…');
+    try {
+      if (await Notification.requestPermission() !== 'granted') { res('✗ autorisation refusée'); return; }
+      const {key} = await api('/push/key');
+      const reg = await navigator.serviceWorker.ready;
+      const s = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64key(key)});
+      await api('/push/subscribe', {method: 'POST', body: {subscription: s.toJSON(), label: (ios ? 'iPhone' : navigator.platform) + (PWA ? ' (appli)' : '')}});
+      pushUI(box);
+    } catch (e) { res('✗ ' + e.message); }
+  };
+  else {
+    $('#pushtest').onclick = async () => { res('…'); try { const r = await api('/push/test', {method: 'POST', body: {endpoint: sub.endpoint}}); res(r.errors.length ? '✗ ' + r.errors.join(' · ') : '✓ envoyé'); } catch (e) { res('✗ ' + e.message); } };
+    $('#pushoff').onclick = async () => { res('…'); try { await api('/push/unsubscribe', {method: 'POST', body: {endpoint: sub.endpoint}}); await sub.unsubscribe(); pushUI(box); } catch (e) { res('✗ ' + e.message); } };
+  }
+}
+
 async function api(path, opt = {}) {
   const o = {method: opt.method || 'GET', headers: {}};
   if (opt.body !== undefined) { o.body = JSON.stringify(opt.body); o.headers['Content-Type'] = 'application/json'; }
@@ -1612,12 +1649,16 @@ routes.settings = async (el) => {
     ${row('Actions d\'écriture sur l\'imprimante', 'Autorise PrintLab à lancer, mettre en pause ou annuler une impression, et à déplacer ou supprimer définitivement des fichiers et dossiers. Désactivé : lecture seule (seule la lumière reste commandable).', `<label class="sw2"><input type="checkbox" id="pwr" ${S.printer_write ? 'checked' : ''}><i></i></label>`)}
     ${row('Adresse de Spoolman', 'Uniquement pour importer une ancienne base Spoolman, ex. 192.168.1.10:7912', `<input id="smurl" value="${esc(S.spoolman_url)}" placeholder="192.168.1.10:7912" style="width:200px">`)}</div>
   <div class="sec">Alertes</div><div class="box">
-    ${row('Canaux (services Home Assistant)', 'Les alertes de PrintLab passent par Home Assistant, comme tes alertes d\'impression. Un service par ligne : rest_command.… (Discord) ou notify.… (téléphone).', `<textarea id="nsvc" rows="2" style="width:300px">${esc((S.notify_services || []).join('\n'))}</textarea>`)}
-    ${[['runout', 'Bobine vide et relais', 'La Box a basculé seule sur une autre bobine pendant un print (la bobine de départ est passée à 0 g)'],
+    ${row('Notifications sur cet appareil', 'PrintLab envoie lui-même les alertes à ce téléphone ou ce navigateur, sans Home Assistant. Sur iPhone : ouvre d\'abord PrintLab depuis l\'écran d\'accueil (Partager → Sur l\'écran d\'accueil).', '<span id="push"><span class="mut">…</span></span>')}
+    ${row('Canaux Home Assistant (facultatif)', 'En plus des notifications ci-dessus, les alertes peuvent passer par Home Assistant. Un service par ligne : rest_command.… (Discord) ou notify.… (téléphone).', `<textarea id="nsvc" rows="2" style="width:300px">${esc((S.notify_services || []).join('\n'))}</textarea>`)}
+    ${[['print_done', 'Impression terminée', 'Le print vient de se terminer normalement (avec sa durée)'],
+       ['print_failed', 'Impression en erreur ou annulée', 'Le print s\'est arrêté avant la fin : erreur de l\'imprimante ou annulation'],
+       ['paused', 'Impression en pause', 'Le print s\'est mis en pause (filament épuisé, bourrage, pause demandée…)'],
+       ['runout', 'Bobine vide et relais', 'La Box a basculé seule sur une autre bobine pendant un print (la bobine de départ est passée à 0 g)'],
        ['relay_end', 'Fin de relais', 'Après le print, l\'emplacement de relais a repris son vrai réglage sur l\'imprimante (ou n\'a pas pu)'],
        ['low', 'Stock bas', 'Une bobine passe sous son seuil de stock bas après un print (une seule alerte par bobine)']].map(([k, t, d]) =>
       row(t, d, `<label class="sw2"><input type="checkbox" data-al="${k}" ${(S.alerts || {})[k] !== false ? 'checked' : ''}><i></i></label>`)).join('')}
-    ${row('Tester', 'Envoie une alerte d\'essai sur les canaux ci-dessus', '<span><button class="btn" id="ntest">Envoyer un test</button> <span id="nres" class="mut"></span></span>')}</div>
+    ${row('Tester', 'Envoie une alerte d\'essai sur tous les canaux : appareils abonnés et Home Assistant', '<span><button class="btn" id="ntest">Envoyer un test</button> <span id="nres" class="mut"></span></span>')}</div>
   <div class="sec">Comportement de la bibliothèque</div><div class="box">
     ${row('Seuil de stock bas', 'Les bobines à ce poids restant ou en dessous passent en rouge (modifiable par filament)', `<span><input id="thr" type="number" value="${esc(S.low_threshold)}" style="width:90px;text-align:right"> g</span>`)}</div>
   <div class="sec">Mes marques</div><div class="box" id="brands"></div>
@@ -1647,6 +1688,7 @@ routes.settings = async (el) => {
   el.querySelectorAll('[data-al]').forEach(c => c.onchange = () => act(() => putSetting('alerts', Object.fromEntries([...el.querySelectorAll('[data-al]')].map(x => [x.dataset.al, x.checked]))), 'Enregistré'));
   $('#ntest').onclick = async () => { $('#nres').textContent = '…'; try { const r = await api('/alerts/test', {method: 'POST'}); $('#nres').textContent = r.errors.length ? '✗ ' + r.errors.join(' · ') : '✓ envoyé'; } catch (e) { $('#nres').textContent = '✗ ' + e.message; } };
   $('#thr').onchange = e => act(() => putSetting('low_threshold', e.target.value), 'Enregistré');
+  pushUI($('#push'));
   const renderEf = () => {
     $('#ef').innerHTML = Object.entries(ENT).map(([k, l]) => `<div class="efl"><b class="n">${l}</b><button class="btn sm" data-add="${k}">+ Ajouter un champ</button></div>` +
       (S['extra_fields_' + k] || []).map((d, i) => `<div class="efl"><span class="n">${esc(d.name)} <span class="t">· ${{text: 'texte', number: 'nombre', choice: 'choix'}[d.type] || d.type}${d.unit ? ' · ' + esc(d.unit) : ''}${d.choices ? ' · ' + d.choices.map(esc).join(', ') : ''}</span></span><button class="btn sm danger" data-del="${k}:${i}">Supprimer</button></div>`).join('')).join('');

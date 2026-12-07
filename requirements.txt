@@ -17,3 +17,4 @@ svgelements==1.9.6
 DracoPy==2.2.0
 fast-simplification==0.2.0
 jinja2==3.1.4
+pywebpush==2.0.3

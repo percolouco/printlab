@@ -122,7 +122,8 @@ L'interface existe en **français et en anglais** (choix dans **Paramètres → 
 ### 🔧 Atelier et le reste
 - **Atelier** : suivi de l'entretien selon les heures réelles d'impression.
 - **Recherche de modèles 3D** sur Printables, Thingiverse, MakerWorld, Cults, etc. depuis une seule barre.
-- **Alertes** (fin d'impression, fin de bobine, stock bas…) vers Home Assistant (notification mobile, Discord, etc.).
+- **Alertes** (impression terminée, en erreur ou en pause, fin de bobine, stock bas…) en **notifications Web Push** directement
+  sur le téléphone (iPhone avec PrintLab sur l'écran d'accueil, Android) ou le navigateur, et/ou via Home Assistant (Discord, etc.).
 - **API compatible Spoolman** : Moonraker peut utiliser PrintLab à la place de Spoolman.
 - **Import Spoolman** pour reprendre une base existante.
 - 10 thèmes (clair, sombre, contraste élevé…), en français ou en anglais (**Paramètres → Apparence**).

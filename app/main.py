@@ -23,6 +23,7 @@ from .backups import Backups
 from .boxheat import BoxHeat
 from .gfiles import GFiles
 from .tracker import Tracker
+from .webpush import WebPush
 
 STATIC_DIR = Path(__file__).parent / "static"
 APP_PASSWORD = os.environ.get("APP_PASSWORD", "")
@@ -248,11 +249,12 @@ LEFT JOIN slot_map sm ON sm.spool_id=s.id
 """
 
 
+ALERT_KINDS = ("print_done", "print_failed", "paused", "runout", "low", "relay_end")
 MENU_KEYS = ("printer", "box", "spools", "invoices", "models", "slicer", "workshop")
 SETTING_DEFAULTS = {"currency": "EUR", "round_prices": False, "base_url": "", "low_threshold": 100, "moonraker_url": "", "spoolman_url": "", "auto_deduct": True,
                     "extra_fields_spool": [], "extra_fields_filament": [], "extra_fields_vendor": [], "materials": [], "hidden_menus": [],
                     "rfid_writer": "", "rfid_autolink": True, "printer_write": False,
-                    "notify_services": [], "alerts": {"runout": True, "low": True, "relay_end": True},
+                    "notify_services": [], "alerts": {"print_done": True, "print_failed": True, "paused": True, "runout": True, "low": True, "relay_end": True},
                     "elec_cost_entity": "", "elec_energy_entities": []}
 
 
@@ -314,7 +316,7 @@ def settings_put(body: dict = Body(...)):
         if k == "notify_services":
             v = [str(x).strip() for x in (v or []) if re.fullmatch(r"(notify|rest_command|script)\.[a-z0-9_]+", str(x).strip())]
         if k == "alerts":
-            v = {a: bool((v or {}).get(a, True)) for a in ("runout", "low", "relay_end")}
+            v = {a: bool((v or {}).get(a, True)) for a in ALERT_KINDS}
         if k == "materials":
             v = sorted({str(x).strip().upper() for x in (v or []) if str(x).strip()})
         DB.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, json.dumps(v)))
@@ -812,17 +814,35 @@ def _spool_label(sid):
         return f"#{sid}"
 
 
-async def alert(kind, title, message):
+async def alert(kind, title, message, url="/"):
+    """Envoie l'alerte sur tous les canaux : appareils abonnés au Web Push + services Home Assistant (s'il y en a)."""
     st = get_settings()
-    if not st["alerts"].get(kind, True) or not st["notify_services"]:
+    if not st["alerts"].get(kind, True):
         return
-    errs = await notify.send(st["notify_services"], title, message)
+    errs = await PUSH.send(title, message, url)
+    if st["notify_services"]:
+        errs += await notify.send(st["notify_services"], title, message)
     if errs:
         print("alerte non envoyée :", errs, flush=True)
 
 
+def _job_name(t):
+    return (t.get("filename") or "").rsplit("/", 1)[-1].removesuffix(".gcode").removesuffix(".3mf") or "?"
+
+
+def _duration(t):
+    s = int((t.get("ended") or time.time()) - (t.get("started") or time.time()))
+    return f"{s // 3600} h {s % 3600 // 60:02d}" if s >= 3600 else f"{s // 60} min"
+
+
 async def _on_track(kind, t, ev):
     smap = t.get("slot_map") or {}
+    if kind == "paused":
+        await alert("paused", "⏸ Impression en pause", f"{_job_name(t)} est en pause : va voir l'imprimante "
+                    "(filament épuisé, bourrage, pause demandée…).", "/#/printer")
+        return
+    if kind == "resumed":
+        return
     if kind == "runout":
         a, b = int(ev["slot"]), int(ev["to"])
         sa, sb = smap.get(str(a)), smap.get(str(b))
@@ -832,6 +852,12 @@ async def _on_track(kind, t, ev):
         return
     if kind != "closed":
         return
+    state = (ev or {}).get("state")
+    if state == "complete":
+        await alert("print_done", "✅ Impression terminée", f"{_job_name(t)} — terminée en {_duration(t)}.", "/#/printer")
+    elif state in ("cancelled", "error"):
+        what = "annulée" if state == "cancelled" else "en erreur"
+        await alert("print_failed", f"❌ Impression {what}", f"{_job_name(t)} — {what} après {_duration(t)}.", "/#/printer")
     await _track_elec(t["id"])
     # bobines passées sous le seuil de stock bas (une seule alerte par bobine, réarmée quand elle repasse au-dessus)
     r = row("SELECT value FROM settings WHERE key='low_notified'")
@@ -1055,9 +1081,44 @@ async def timelapse_cleanup(body: dict = Body(...)):
 @app.post("/api/alerts/test")
 async def alerts_test():
     st = get_settings()
-    if not st["notify_services"]:
+    if not st["notify_services"] and not PUSH.count():
         raise HTTPException(400, "Aucun canal configuré")
-    return {"errors": await notify.send(st["notify_services"], "🧪 Test PrintLab", "Les alertes de PrintLab arrivent bien ici.")}
+    errs = await PUSH.send("🧪 Test PrintLab", "Les alertes de PrintLab arrivent bien ici.")
+    if st["notify_services"]:
+        errs += await notify.send(st["notify_services"], "🧪 Test PrintLab", "Les alertes de PrintLab arrivent bien ici.")
+    return {"errors": errs}
+
+
+# ---------- Notifications Web Push (sans Home Assistant) ----------
+PUSH = WebPush(DB, rows, db.DATA_DIR)
+
+
+@app.get("/api/push/key")
+def push_key():
+    return {"key": PUSH.public_key(), "devices": PUSH.count()}
+
+
+@app.post("/api/push/subscribe")
+def push_subscribe(body: dict = Body(...)):
+    try:
+        PUSH.subscribe(body.get("subscription"), body.get("label") or "")
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    return {"devices": PUSH.count()}
+
+
+@app.post("/api/push/unsubscribe")
+def push_unsubscribe(body: dict = Body(...)):
+    PUSH.unsubscribe(body.get("endpoint") or "")
+    return {"devices": PUSH.count()}
+
+
+@app.post("/api/push/test")
+async def push_test(body: dict = Body(...)):
+    ep = body.get("endpoint") or ""
+    if not ep:
+        raise HTTPException(400, "Appareil non abonné")
+    return {"errors": await PUSH.send("🧪 Test PrintLab", "Les notifications arrivent bien sur cet appareil.", "/#/settings", only=ep)}
 
 
 BOXHEAT = BoxHeat(DB, rows, moonraker_url, now_iso)

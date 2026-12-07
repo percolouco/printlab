@@ -123,7 +123,8 @@ The interface is available in **English and French** (**Settings → Appearance 
 ### 🔧 Workshop and more
 - **Workshop**: maintenance tracking based on actual print hours.
 - **3D model search** on Printables, Thingiverse, MakerWorld, Cults, etc. from a single bar.
-- **Alerts** (print finished, end of spool, low stock…) to Home Assistant (mobile notification, Discord, etc.).
+- **Alerts** (print finished, failed or paused, end of spool, low stock…) as **Web Push notifications** straight to the phone
+  (iPhone with PrintLab on the Home Screen, Android) or the browser, and/or through Home Assistant (Discord, etc.).
 - **Spoolman-compatible API**: Moonraker can use PrintLab instead of Spoolman.
 - **Spoolman import** to bring over an existing database.
 - 10 themes (light, dark, high contrast…), English / French (**Settings → Appearance**).
