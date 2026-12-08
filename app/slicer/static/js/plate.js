@@ -191,6 +191,21 @@ export class Plate {
       drag = { obj, plane, start: hit.point.clone(), pos: obj.group.position.clone(), id: e.pointerId, moved: false };
       this.controls.enabled = false;
     }, true);
+    // survol : la pièce sous la souris s'éclaircit, comme dans Orca (une fois par image au plus)
+    let hoverEvt = null;
+    r.domElement.addEventListener('pointermove', (e) => {
+      if (drag || e.buttons || e.pointerType === 'touch') return;
+      const first = !hoverEvt; hoverEvt = e;
+      if (first) requestAnimationFrame(() => {
+        const ev = hoverEvt; hoverEvt = null;
+        if (this.paint?.active || this.picking || this.brim || this.measuring || this.gizmo.axis) { this._setHover(null); return; }
+        this.raycaster.setFromCamera(ndc(ev), this.camera);
+        const meshes = this.objects.flatMap((o) => [o.mesh, ...o.parts.filter((pt) => pt.subtype === 'normal_part').map((pt) => pt.mesh)]);
+        const hit = this.raycaster.intersectObjects(meshes, false)[0];
+        this._setHover(hit ? hit.object.parent.userData.obj || null : null);
+      });
+    });
+    r.domElement.addEventListener('pointerleave', () => this._setHover(null));
     r.domElement.addEventListener('pointermove', (e) => {
       if (!drag || e.pointerId !== drag.id) return;
       this.raycaster.setFromCamera(ndc(e), this.camera);
@@ -540,6 +555,14 @@ export class Plate {
     this.hooks.onChange?.();
   }
 
+  _setHover(obj) {
+    if (obj === this.hovered) return;
+    const prev = this.hovered;
+    this.hovered = obj;
+    if (prev && prev !== this.selected && this.objects.includes(prev)) prev.mesh.material.emissive?.set(0x000000);
+    if (obj && obj !== this.selected) obj.mesh.material.emissive?.set(0x2e2e2e);
+  }
+
   _material(extruder) {
     const c = this.hooks.colourOf?.(extruder) || '#cccccc';
     return new THREE.MeshStandardMaterial({ color: new THREE.Color(c), roughness: 0.6, metalness: 0.05, flatShading: false });
@@ -586,7 +609,7 @@ export class Plate {
 
   select(obj) {
     if (this.selectedTower) this._unselectTower();
-    if (this.selected) this.selected.mesh.material.emissive?.set(0x000000);
+    if (this.selected) this.selected.mesh.material.emissive?.set(this.selected === this.hovered ? 0x2e2e2e : 0x000000);
     this.selected = obj;
     if (obj && obj.plate >= 0 && obj.plate !== this.current) this.setCurrent(obj.plate);
     if (obj) {
@@ -1172,6 +1195,7 @@ export class Plate {
     if (!mine.length) return [];
     const others = this.objects.filter((o) => o.plate !== pi);
     if (this._selBox) this._selBox.visible = false;   // réaffichée à l'image suivante
+    this._setHover(null);
     others.forEach((o) => { o.group.visible = false; });
     const box = new THREE.Box3();
     mine.forEach((o) => box.union(this.worldBox(o)));

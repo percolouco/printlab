@@ -31,6 +31,7 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 - Slicer : **icônes d'Orca devant chaque groupe de réglages** (Hauteur de couche, Couture, Précision…), d'après la table de `Tab.cpp` d'Orca. Les réglages sont en retrait sous leur groupe, comme dans Orca.
 - Slicer : **cube de navigation** en bas à gauche de Préparer et de l'Aperçu (Dessus, Face, Droite…), comme le navigateur 3D d'Orca. Il suit la caméra ; un clic sur une face oriente la vue.
 - Slicer : **équerres de sélection** blanches aux coins de la boîte englobante de la pièce sélectionnée (Orca).
+- Slicer : **surbrillance au survol**. La pièce sous la souris s'éclaircit, comme dans Orca.
 - Slicer : **Préparer et l'Aperçu partagent la caméra**, comme Orca. Passer d'un onglet à l'autre garde le même point de vue.
 - Slicer : **touches 0 à 6 sans Ctrl pour changer de vue**, comme Orca (défaut, dessus, dessous, face, arrière, gauche, droite). Ctrl+0…6 marche toujours. L'Aperçu accepte maintenant toutes ces vues.
 - Slicer : panneau Déplacer, **ligne « Plateau » d'Orca** : aligner la pièce à gauche, au centre ou à droite du plateau, et à l'avant, au centre ou à l'arrière (icônes d'Orca, marge de 2 mm).
