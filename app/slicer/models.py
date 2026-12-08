@@ -111,6 +111,13 @@ def create_primitive(shape: str, size):
         mesh = trimesh.creation.cylinder(radius=0.5, height=1.0, sections=48)
     elif shape == "sphere":
         mesh = trimesh.creation.icosphere(subdivisions=3, radius=0.5)
+    elif shape == "cone":
+        mesh = trimesh.creation.cone(radius=0.5, height=1.0, sections=48)
+    elif shape == "disc":  # disque d'Orca : cylindre plat
+        mesh = trimesh.creation.cylinder(radius=0.5, height=1.0, sections=64)
+    elif shape == "torus":  # tore d'Orca : rayon du tube = 1/4 du diamètre extérieur
+        mesh = trimesh.creation.torus(major_radius=0.375, minor_radius=0.125, major_sections=64, minor_sections=24)
+        mesh.apply_scale((1, 1, 4))  # hauteur 1 (2 × 0,125 → 1 après mise à l'échelle par sz)
     else:
         mesh = trimesh.creation.box(extents=(1, 1, 1))
     mesh.apply_scale((sx, sy, sz))
@@ -119,7 +126,7 @@ def create_primitive(shape: str, size):
     d.mkdir(parents=True)
     v = np.asarray(mesh.vertices) - [0, 0, mesh.bounds[0][2]]
     _write_mesh(d / "mesh_0.bin", v, mesh.faces)
-    names = {"box": "Cube", "cylinder": "Cylindre", "sphere": "Sphère"}
+    names = {"box": "Cube", "cylinder": "Cylindre", "sphere": "Sphère", "cone": "Cône", "disc": "Disque", "torus": "Tore"}
     meta = {"id": mid, "file": f"{shape}.prim", "format": "primitive", "from_project": False,
             "objects": [{"index": 0, "name": names.get(shape, "Cube"), "triangles": int(len(mesh.faces)),
                          "size": [sx, sy, sz], "position": [0, 0, 0], "watertight": True}]}

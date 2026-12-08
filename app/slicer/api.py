@@ -794,7 +794,7 @@ class PrimitiveIn(BaseModel):
 
 @app.post("/api/models/primitive")
 async def model_primitive(body: PrimitiveIn):
-    if body.shape not in ("box", "cylinder", "sphere") or len(body.size) != 3 or min(body.size) <= 0:
+    if body.shape not in ("box", "cylinder", "sphere", "cone", "disc", "torus") or len(body.size) != 3 or min(body.size) <= 0:
         raise HTTPException(400, "Forme invalide")
     return await asyncio.to_thread(models.create_primitive, body.shape, body.size)
 

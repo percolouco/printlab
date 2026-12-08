@@ -1608,20 +1608,120 @@ function removeInstance() {
   if (twin) { plate.remove(twin); renderObjectList(); saveLocal(); } else toast('Pas d\'autre instance de cet objet');
 }
 
-// Menu clic droit sur un objet (comme Orca) : les outils qui ne sont pas dans la barre d'Orca
+// Menu clic droit sur un objet : mêmes entrées et sous-menus que celui d'OrcaSlicer (GUI_Factory / Plater::priv::on_right_click)
+let COPIED_SETTINGS = null;
+async function cloneModal() {
+  const o = plate.selected; if (!o) return;
+  const v = await prompt2('Cloner', 'Nombre de copies à ajouter (puis disposition automatique, comme Orca)', '1');
+  const n = Math.min(100, parseInt(v, 10) || 0); if (n <= 0) return;
+  busy('Clonage…');
+  try { for (let i = 0; i < n; i++) await plate.duplicate(o); renderObjectList(); saveLocal(); } finally { busy(false); }
+  await doArrange();
+}
+function twinsOf(o) { return plate.objects.filter((x) => x.model_id === o.model_id && x.index === o.index); }
+async function setInstancesModal() {
+  const o = plate.selected; if (!o) return;
+  const cur = twinsOf(o).length;
+  const v = await prompt2('Définir le nombre d\'instances', 'Nombre total d\'instances de cet objet', String(cur));
+  const n = parseInt(v, 10); if (!(n >= 1) || n === cur) return;
+  busy('Instances…');
+  try {
+    if (n > cur) { for (let i = cur; i < n; i++) await plate.duplicate(o); }
+    else { for (const t of twinsOf(o).filter((x) => x !== o).reverse().slice(0, cur - n)) plate.remove(t); }
+    renderObjectList(); saveLocal();
+  } finally { busy(false); }
+  if (n > cur) await doArrange();
+}
+function editObjectSettings() {
+  if ($('sidebar').classList.contains('collapsed')) toggleSidebar(false);
+  S.selectedPart = null; S.scope = 'object'; renderPanel(); renderObjectList();
+  document.querySelector('#sidebar .panel[data-fold="settings"]')?.classList.remove('folded');
+}
+function objectMenuItems(o) {
+  const one = (fn) => () => { if (plate.selected) fn(plate.selected); };
+  const part = (sub) => [
+    ['Charger…', () => addModifierModal({ sub, shape: 'file' })], '-',
+    ['Cube', () => addModifierModal({ sub, shape: 'box' })], ['Cylindre', () => addModifierModal({ sub, shape: 'cylinder' })],
+    ['Sphère', () => addModifierModal({ sub, shape: 'sphere' })], ['Cône', () => addModifierModal({ sub, shape: 'cone' })],
+    ...(sub === 'normal_part' || sub === 'negative_part' || sub === 'modifier_part' ? [['Disque', () => addModifierModal({ sub, shape: 'disc' })], ['Tore', () => addModifierModal({ sub, shape: 'torus' })]] : []),
+    ...(sub === 'normal_part' || sub === 'negative_part' || sub === 'modifier_part' ? ['-', ['Texte', textModal], ['SVG', svgModal]] : []),
+  ];
+  const fils = S.filaments.map((f, i) => [`<span class="swatch" style="background:${esc(f.colour || '#ccc')}"></span> ${i + 1} · ${esc(f.name || f.profile || 'Filament')}`,
+    () => { for (const x of selection()) x.extruder = i + 1; plate.refreshColours(); renderObjectList(); saveLocal(); }, { html: true, check: o.extruder === i + 1 }]);
+  return [
+    ['Cloner', cloneModal, { key: 'Ctrl+K' }],
+    ['Instances', [['Ajouter une instance', () => $('t-dup').click(), { key: '+' }], ['Retirer une instance', removeInstance, { key: '−', disabled: twinsOf(o).length < 2 }], ['Définir le nombre d\'instances…', setInstancesModal]]],
+    '-',
+    ['Centrer', () => $('t-center').click()],
+    ['Déposer', null, { disabled: true, title: 'Les objets sont toujours posés sur le plateau' }],
+    ['Transformer', [['Miroir selon X', one((x) => { plate.mirror(x, 0); renderObjectPanel(); saveLocal(); })], ['Miroir selon Y', one((x) => { plate.mirror(x, 1); renderObjectPanel(); saveLocal(); })],
+      ['Miroir selon Z', one((x) => { plate.mirror(x, 2); renderObjectPanel(); saveLocal(); })], '-', ['Orienter automatiquement', orientAction, { key: 'Q' }], ['Poser sur une face', () => $('t-layflat').click(), { key: 'F' }]]],
+    ['Aligner/Répartir', () => $('t-align').click()],
+    ['Modifier', [['Séparer en objets', () => splitAction('objects')], ['Séparer en pièces', () => splitAction('parts')], '-', ['Couper…', cutModal, { key: 'C' }], ['Booléen…', booleanModal, { key: 'B' }],
+      ['Simplifier…', simplifyModal], ['Réparer le maillage', () => $('obj-repair').click()], ['Texture…', textureModal, { key: 'D' }], '-', ['Assembler la sélection', mergeAction], ['Exporter en STL…', () => exportStl(false)]]],
+    '-',
+    ['Supprimer', () => $('t-del').click(), { key: 'Suppr' }],
+    '-',
+    ['Ajouter une pièce', part('normal_part'), { icon: 'add_part' }],
+    ['Ajouter une partie négative', part('negative_part'), { icon: 'negative' }],
+    ['Ajouter un modificateur', part('modifier_part'), { icon: 'modifier' }],
+    ['Ajouter un bloqueur de support', part('support_blocker'), { icon: 'blocker' }],
+    ['Ajouter un générateur de supports', part('support_enforcer'), { icon: 'enforcer' }],
+    ['Modificateur de plage de hauteur', rangesModal, { icon: 'ranges' }],
+    '-',
+    ['Changer de filament', fils.length ? fils : [['Aucun filament', null, { disabled: true }]]],
+    '-',
+    ['Modifier les paramètres du traitement', editObjectSettings],
+    ['Copier les paramètres de processus', one((x) => { COPIED_SETTINGS = { ...(x.settings || {}) }; toast(`${Object.keys(COPIED_SETTINGS).length} réglage(s) copié(s)`); })],
+    ['Coller les paramètres de processus', () => { for (const x of selection()) x.settings = { ...(x.settings || {}), ...COPIED_SETTINGS }; renderPanel(); renderObjectList(); saveLocal(); toast('Réglages collés'); }, { disabled: !COPIED_SETTINGS }],
+    '-',
+    ['Plus', [['Peindre les supports', () => $('t-paint-supports').click(), { key: 'L' }], ['Peindre la couture', () => $('t-paint-seam').click(), { key: 'P' }],
+      ['Peindre le fuzzy skin', () => $('t-paint-fuzzy').click(), { key: 'H' }], ['Peindre les couleurs', () => $('t-paint-color').click(), { key: 'N' }], '-',
+      ['Hauteur de couche variable…', layerModal], ['Oreilles de bordure', () => $('t-brim').click(), { key: 'E' }], ['Texte', textModal, { key: 'T' }], ['SVG', svgModal]]],
+  ];
+}
+function renderMenu(items) {
+  const el = document.createElement('div'); el.className = 'ctx-list';
+  for (const it of items) {
+    if (it === '-') { el.insertAdjacentHTML('beforeend', '<div class="ctx-sep"></div>'); continue; }
+    const [label, act, o = {}] = it;
+    const b = document.createElement('button'); b.type = 'button';
+    b.innerHTML = `<span class="ctx-check">${o.check ? '✓' : ''}</span><span class="ctx-label">${o.html ? label : esc(label)}</span>${o.key ? `<kbd>${esc(o.key)}</kbd>` : ''}${Array.isArray(act) ? '<span class="ctx-arrow">›</span>' : ''}`;
+    if (o.title) b.title = o.title;
+    if (o.disabled || act === null) b.disabled = true;
+    if (Array.isArray(act)) {
+      const wrapSub = document.createElement('div'); wrapSub.className = 'ctx-item';
+      const sub = renderMenu(act); sub.classList.add('ctx-sub');
+      wrapSub.append(b, sub); el.append(wrapSub);
+      b.onclick = (e) => { e.stopPropagation(); wrapSub.classList.toggle('open'); };
+      wrapSub.onmouseenter = () => { el.querySelectorAll(':scope > .ctx-item.open').forEach((x) => x !== wrapSub && x.classList.remove('open')); wrapSub.classList.add('open'); placeSub(sub); };
+    } else {
+      b.onclick = () => { $('obj-ctx').classList.add('hidden'); act?.(); };
+      b.onmouseenter = () => el.querySelectorAll(':scope > .ctx-item.open').forEach((x) => x.classList.remove('open'));
+      el.append(b);
+    }
+  }
+  return el;
+}
+function placeSub(sub) {
+  sub.style.left = ''; sub.style.right = ''; sub.style.top = '';
+  const r = sub.getBoundingClientRect();
+  if (r.right > innerWidth - 4) { sub.style.left = 'auto'; sub.style.right = '100%'; }
+  if (r.bottom > innerHeight - 4) sub.style.top = `${Math.max(-r.top + 4, innerHeight - 4 - r.bottom)}px`;
+}
 function initObjectMenu() {
   const menu = $('obj-ctx'); if (!menu) return;
   const close = () => menu.classList.add('hidden');
   plate.hooks.onContextMenu = (obj, x, y) => {
     if (!obj) { close(); return; }
     if (plate.selected !== obj) plate.select(obj);
+    menu.replaceChildren(renderMenu(objectMenuItems(obj)));
     const wrap = $('viewport-wrap').getBoundingClientRect();
     menu.classList.remove('hidden');
     const w = menu.offsetWidth, h = menu.offsetHeight;
-    menu.style.left = Math.min(x - wrap.left, wrap.width - w - 6) + 'px';
-    menu.style.top = Math.min(y - wrap.top, wrap.height - h - 6) + 'px';
+    menu.style.left = Math.max(4, Math.min(x - wrap.left, wrap.width - w - 6)) + 'px';
+    menu.style.top = Math.max(4, Math.min(y - wrap.top, wrap.height - h - 6)) + 'px';
   };
-  menu.addEventListener('click', (e) => { if (e.target.closest('button')) close(); });
   document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) close(); }, true);
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 }
@@ -2232,7 +2332,8 @@ async function cutModal() {
   };
 }
 
-async function addModifierModal() {
+async function addModifierModal(preset) {
+  if (!preset || preset instanceof Event) preset = null;   // { sub, shape } : entrée du menu clic droit (comme Orca)
   const o = plate.selected;
   if (!o) { toast('Sélectionne d\'abord un objet'); return; }
   const b = plate.worldBox(o);
@@ -2241,7 +2342,7 @@ async function addModifierModal() {
   wrap.innerHTML = `<div class="grid3">
     <label>Type<select name="sub"><option value="modifier_part">Modificateur (réglages locaux)</option><option value="support_blocker">Bloqueur de support</option>
       <option value="support_enforcer">Forceur de support</option><option value="negative_part">Volume négatif (trou)</option><option value="normal_part">Pièce (solide)</option></select></label>
-    <label>Forme<select name="shape"><option value="box">Cube</option><option value="cylinder">Cylindre</option><option value="sphere">Sphère</option><option value="file">Depuis un fichier…</option></select></label>
+    <label>Forme<select name="shape"><option value="box">Cube</option><option value="cylinder">Cylindre</option><option value="sphere">Sphère</option><option value="cone">Cône</option><option value="disc">Disque</option><option value="torus">Tore</option><option value="file">Depuis un fichier…</option></select></label>
     <label class="hidden" data-file>Fichier<input type="file" name="file" accept=".stl,.obj,.3mf,.step,.stp,.ply,.amf"></label>
     <label>X mm<input name="x" type="number" value="${s[0]}"></label><label>Y mm<input name="y" type="number" value="${s[1]}"></label><label>Z mm<input name="z" type="number" value="${s[2]}"></label>
   </div><p class="muted small">La pièce est placée au centre de l'objet. Sélectionne-la ensuite dans la liste des objets pour régler sa position (via ses réglages) ou ses paramètres.</p>
@@ -2249,7 +2350,7 @@ async function addModifierModal() {
   const md = modal('Ajouter une pièce', wrap);
   wrap.shape.onchange = () => { const f = wrap.shape.value === 'file'; wrap.querySelector('[data-file]').classList.toggle('hidden', !f); ['x', 'y', 'z'].forEach((k) => { wrap[k].disabled = f; }); };
   wrap.onsubmit = async (e) => {
-    e.preventDefault();
+    e?.preventDefault();
     const fd = new FormData(wrap);
     try {
       let meta;
@@ -2275,6 +2376,12 @@ async function addModifierModal() {
       md.close(); renderObjectList(); renderPanel(); saveLocal();
     } catch (err) { toast(err.message, 'err'); }
   };
+  if (preset) {
+    wrap.sub.value = preset.sub; wrap.shape.value = preset.shape; wrap.shape.onchange();
+    if (preset.shape === 'disc') wrap.z.value = String(Math.max(1, Math.round(s[2] / 8)));
+    if (preset.shape === 'file') wrap.file.click(); else wrap.onsubmit();   // forme simple : ajoutée directement, comme Orca
+    wrap.file.onchange = () => { if (wrap.file.files[0]) wrap.onsubmit(); };
+  }
 }
 
 // ---------- découpe ----------
@@ -2971,8 +3078,8 @@ const KEYS = [
     ['Ctrl+I', 'Importer des modèles (STL, 3MF, OBJ, STEP…)']]],
   ['Découpe et impression', [['Ctrl+R', 'Découper le plateau'], ['Ctrl+G', 'Exporter le G-code du plateau'], ['Ctrl+Maj+G', 'Imprimer le plateau (avec confirmation)']]],
   ['Édition', [['Ctrl+Z', 'Annuler'], ['Ctrl+Y / Ctrl+Maj+Z', 'Rétablir'], ['Ctrl+A', 'Tout sélectionner (plateau courant)'], ['Ctrl+Maj+A', 'Tout sélectionner (tous les plateaux)'],
-    ['Ctrl+C / Ctrl+X / Ctrl+V', 'Copier / couper / coller'], ['Suppr', 'Supprimer la sélection'], ['Ctrl+D', 'Tout supprimer'], ['Ctrl+K ou +', 'Cloner la sélection'],
-    ['−', 'Retirer un clone'], ['1 à 9', 'Filament de l\'objet sélectionné'], ['Échap', 'Tout désélectionner / quitter l\'outil']]],
+    ['Ctrl+C / Ctrl+X / Ctrl+V', 'Copier / couper / coller'], ['Suppr', 'Supprimer la sélection'], ['Ctrl+D', 'Tout supprimer'], ['Ctrl+K', 'Cloner… (nombre de copies)'], ['+', 'Ajouter une instance'],
+    ['−', 'Retirer une instance'], ['1 à 9', 'Filament de l\'objet sélectionné'], ['Échap', 'Tout désélectionner / quitter l\'outil']]],
   ['Placement', [['A', 'Disposer tous les objets'], ['Maj+A', 'Disposer le plateau courant'], ['Q', 'Orienter la sélection (ou tout)'], ['Maj+Q', 'Orienter le plateau courant'],
     ['← → ↑ ↓', 'Déplacer la sélection de 10 mm (Maj : 1 mm)'], ['Page ↑ / Page ↓', 'Pivoter de 45° (sens antihoraire / horaire)']]],
   ['Outils', [['M', 'Déplacer'], ['R', 'Pivoter'], ['S', 'Mettre à l\'échelle'], ['F', 'Poser sur une face'], ['C', 'Couper'], ['T', 'Texte'], ['U', 'Mesurer'], ['E', 'Oreilles de bordure'], ['B', 'Booléen'], ['Y', 'Assemblage'], ['D', 'Texture en relief'],
@@ -3116,7 +3223,7 @@ function onKey(e) {
   if (ctrl && k === 'c') return go(() => copySelection(false));
   if (ctrl && k === 'x') return go(() => copySelection(true));
   if (ctrl && k === 'v') return go(pasteClipboard);
-  if (ctrl && k === 'k') return go(() => $('t-dup').click());
+  if (ctrl && k === 'k') return go(cloneModal);   // Cloner… d'Orca (nombre de copies + disposition)
   if (ctrl && k === 'd') return go(async () => {
     if (!plate.objects.length) return;
     plate.clear(); S.multi.clear(); saveLocal(); toast('Tous les objets supprimés (Ctrl+Z pour annuler)');
