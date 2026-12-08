@@ -18,7 +18,9 @@ function faceTexture(text, hover) {
   const x = c.getContext('2d');
   x.fillStyle = hover ? '#f0b48f' : '#d9dcdf'; x.fillRect(0, 0, 128, 128);
   x.strokeStyle = '#9aa1a8'; x.lineWidth = 4; x.strokeRect(2, 2, 124, 124);
-  x.fillStyle = '#3a3f45'; x.font = '600 30px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  x.fillStyle = '#3a3f45'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  let px = 30;   // police réduite pour que les mots longs (« Dessous », « Arrière ») tiennent dans la face
+  do { x.font = `600 ${px}px system-ui, sans-serif`; px -= 1; } while (px > 14 && x.measureText(text).width > 112);
   x.fillText(text, 64, 66);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   return t;
