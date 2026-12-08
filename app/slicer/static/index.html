@@ -28,11 +28,20 @@
 <script>try{const h=new Set(JSON.parse(localStorage.getItem("pl-hidden-menus")||"[]"));document.querySelectorAll("#nav [data-menu]").forEach(e=>{if(h.has(e.dataset.menu)&&e.dataset.menu!=="slicer")e.hidden=true})}catch(e){}</script>
 <header id="topbar">
   <nav id="tabs">
-    <button data-tab="prepare" class="active">Préparer</button>
-    <button data-tab="preview">Aperçu</button>
-    <button data-tab="device">Imprimante <span id="dev-badge" class="badge"></span></button>
+    <button data-tab="prepare" class="active"><i data-orca="tab_3d_active"></i>Préparer</button>
+    <button data-tab="preview"><i data-orca="tab_preview_active"></i>Aperçu</button>
+    <button data-tab="device"><i data-orca="tab_monitor_active"></i>Imprimante <span id="dev-badge" class="badge"></span></button>
   </nav>
   <div class="top-right">
+    <div class="split menu" id="slice-split">
+      <button class="split-arrow" id="slice-arrow" title="Options de découpe" aria-label="Options de découpe">⌄</button><button class="split-main" id="btn-slice">Découper le plateau</button>
+      <div class="menu-list"><button data-sl="plate">Découper le plateau <kbd>Ctrl+R</kbd></button><button data-sl="all">Découper tous les plateaux</button></div>
+    </div>
+    <div class="split menu" id="print-split">
+      <button class="split-arrow" id="print-arrow" title="Options d'envoi" aria-label="Options d'envoi">⌄</button><button class="split-main" id="btn-print-top">Imprimer le plateau</button>
+      <div class="menu-list"><button data-pr="print">Imprimer le plateau</button><button data-pr="send">Envoyer sans lancer</button><button data-pr="queue">Ajouter à la file d'attente</button>
+        <button data-pr="gcode">Exporter le G-code du plateau <kbd>Ctrl+G</kbd></button><button data-pr="3mf">Exporter le fichier découpé (3MF)</button></div>
+    </div>
     <div id="top-tools">
       <button class="tool" id="t-undo" title="Annuler (Ctrl+Z)" disabled><i data-orca="topbar_undo"></i><span>Annuler</span></button>
       <button class="tool" id="t-redo" title="Rétablir (Ctrl+Y)" disabled><i data-orca="topbar_redo"></i><span>Rétablir</span></button>
@@ -130,7 +139,7 @@
         <button class="tool" id="t-split-parts" title="Séparer en pièces"><i data-orca="split_parts"></i><span>En pièces</span></button>
         <button class="tool" id="t-varlayer" title="Hauteur de couche variable"><i data-orca="toolbar_variable_layer_height"></i><span>Couche variable</span></button>
         <span class="sep"></span>
-        <button class="tool mode active" data-mode="translate" title="Déplacer (M)"><i data-orca="toolbar_move"></i><span>Déplacer</span></button>
+        <button class="tool mode" data-mode="translate" title="Déplacer (M)"><i data-orca="toolbar_move"></i><span>Déplacer</span></button>
         <button class="tool mode" data-mode="rotate" title="Pivoter (R)"><i data-orca="toolbar_rotate"></i><span>Pivoter</span></button>
         <button class="tool mode" data-mode="scale" title="Mettre à l'échelle (S)"><i data-orca="toolbar_scale"></i><span>Échelle</span></button>
         <button class="tool" id="t-layflat" title="Poser sur une face (F) : cliquer ensuite la face à poser sur le plateau"><i data-orca="toolbar_flatten"></i><span>Face au sol</span></button>
@@ -147,29 +156,28 @@
         <button class="tool" id="t-brim" title="Oreilles de bordure (E) : petites pastilles de bordure aux coins de la première couche"><i data-orca="toolbar_brimears"></i><span>Oreilles</span></button>
       </div>
       <div id="viewport"></div>
+      <div id="plate-ovl"></div>
       <div id="drop-hint">Dépose tes fichiers STL, 3MF, OBJ ou STEP ici</div>
 
-      <div id="object-panel" class="floating hidden">
-        <div class="panel-title" id="obj-head"><span id="obj-name">Objet</span><button class="icon" id="obj-close">✕</button></div>
-        <div class="grid3" id="obj-body">
-          <label>X<input type="number" step="0.1" id="pos-x"></label>
-          <label>Y<input type="number" step="0.1" id="pos-y"></label>
-          <label>Z<input type="number" step="0.1" id="pos-z"></label>
-          <label>Rot X°<input type="number" step="1" id="rot-x"></label>
-          <label>Rot Y°<input type="number" step="1" id="rot-y"></label>
-          <label>Rot Z°<input type="number" step="1" id="rot-z"></label>
-          <label>Éch. X %<input type="number" step="1" id="scl-x"></label>
-          <label>Éch. Y %<input type="number" step="1" id="scl-y"></label>
-          <label>Éch. Z %<input type="number" step="1" id="scl-z"></label>
-          <label>Taille X<input type="number" step="0.1" id="size-x"></label>
-          <label>Taille Y<input type="number" step="0.1" id="size-y"></label>
-          <label>Taille Z<input type="number" step="0.1" id="size-z"></label>
+      <!-- panneau de l'outil actif (Déplacer / Pivoter / Redimensionner), sous la barre d'outils comme dans Orca -->
+      <div id="object-panel" class="floating hidden" data-gmode="translate">
+        <div class="gp-grid">
+          <span class="gp-space" title="Repère des coordonnées">Monde</span><b class="ax-x">X</b><b class="ax-y">Y</b><b class="ax-z">Z</b><span></span>
+          <span class="gp-move">Position</span><input class="gp-move" type="number" step="0.1" id="pos-x"><input class="gp-move" type="number" step="0.1" id="pos-y"><input class="gp-move" type="number" step="0.1" id="pos-z"><span class="gp-move unit">mm</span>
+          <span class="gp-rot" title="Tourner de cet angle à partir de l'orientation actuelle (Entrée pour appliquer)">Relative</span><input class="gp-rot" type="number" step="1" id="rel-x" value="0"><input class="gp-rot" type="number" step="1" id="rel-y" value="0"><input class="gp-rot" type="number" step="1" id="rel-z" value="0"><span class="gp-rot unit">°</span>
+          <span class="gp-rot">Absolue</span><input class="gp-rot" type="number" step="1" id="rot-x"><input class="gp-rot" type="number" step="1" id="rot-y"><input class="gp-rot" type="number" step="1" id="rot-z"><span class="gp-rot unit">°</span>
+          <span class="gp-scale">Échelle</span><input class="gp-scale" type="number" step="1" id="scl-x"><input class="gp-scale" type="number" step="1" id="scl-y"><input class="gp-scale" type="number" step="1" id="scl-z"><span class="gp-scale unit">%</span>
+          <span class="gp-scale">Taille</span><input class="gp-scale" type="number" step="0.1" id="size-x"><input class="gp-scale" type="number" step="0.1" id="size-y"><input class="gp-scale" type="number" step="0.1" id="size-z"><span class="gp-scale unit">mm</span>
         </div>
-        <label class="check"><input type="checkbox" id="uniform" checked> Échelle uniforme</label>
-        <div class="row gap obj-tools"><span class="muted small">Miroir</span><button class="btn small" data-mirror="0">X</button><button class="btn small" data-mirror="1">Y</button><button class="btn small" data-mirror="2">Z</button>
-          <span style="flex:1"></span><button class="btn small" id="obj-repair" title="Réparer le maillage (trous, faces inversées, doublons)">Réparer</button></div>
-        <button class="btn small" id="obj-layers" style="width:100%;margin-top:6px" title="Hauteur de couche variable (adaptative, lissage, édition), comme Orca">Hauteur de couche variable…</button>
-        <label class="check hidden" id="obj-plate-row">Plateau <select id="obj-plate" style="margin-left:6px"></select></label>
+        <label class="check gp-scale"><input type="checkbox" id="uniform" checked> Échelle uniforme</label>
+        <label class="check hidden gp-move" id="obj-plate-row">Plateau <select id="obj-plate" style="margin-left:6px"></select></label>
+        <div class="gp-foot"><span class="muted small" id="obj-name"></span><span style="flex:1"></span><button class="btn small" id="obj-done" title="Fermer l'outil (Échap)">Terminé</button></div>
+        <div hidden><button id="obj-close"></button><button id="obj-repair"></button><button id="obj-layers"></button><button data-mirror="0"></button><button data-mirror="1"></button><button data-mirror="2"></button></div>
+      </div>
+      <!-- infos de l'objet sélectionné, en bas à droite comme Orca -->
+      <div id="obj-info" class="hidden">
+        <div id="obj-info-body"></div>
+        <button class="icon" id="obj-info-close" title="Fermer">✕</button><button class="icon" id="obj-info-min" title="Réduire">–</button>
       </div>
 
       <div id="obj-ctx" class="ctx-menu hidden" role="menu"></div>
@@ -196,7 +204,6 @@
         <div id="plates"></div>
         <span id="plate-info" class="muted small"></span>
         <button class="btn big hidden" id="btn-slice-all" title="Découper tous les plateaux non vides">Tout découper</button>
-        <button class="btn primary big" id="btn-slice">Découper le plateau</button>
       </div>
     </div>
   </section>
@@ -219,6 +226,7 @@
         <input type="range" id="move-slider">
       </div>
       <div id="ticks" class="floating hidden"><div class="panel-title">Changements par couche</div><div id="ticks-list"></div></div>
+      <div id="preview-side">
       <div id="legend" class="floating hidden">
         <div class="panel-title">
           <select id="color-scheme">
@@ -242,6 +250,7 @@
         <label class="check small"><input type="checkbox" id="show-model" > Modèle</label></div>
       </div>
       <div id="stats" class="floating hidden"></div>
+      </div>
     </div>
   </section>
 

@@ -97,13 +97,23 @@ function hullsOverlap(a, b) {
   return true;
 }
 
+// Position de caméra « par défaut » d'Orca : face au plateau, 45° de plongée, distance qui fait tenir le plateau
+export function orcaDefaultView(camera, w, d, cx, cy, elev = 40, margin = 2.1) {
+  const half = THREE.MathUtils.degToRad(camera.fov / 2), aspect = camera.aspect || 1.6;
+  const e = THREE.MathUtils.degToRad(elev);
+  const byW = (w * margin / 2) / (Math.tan(half) * aspect);
+  const byD = ((d * Math.sin(e) + 20) * margin / 2) / Math.tan(half);
+  const dist = Math.max(byW, byD);
+  return [cx, cy - dist * Math.cos(e), dist * Math.sin(e)];
+}
+
 export class Plate {
   constructor(container, hooks = {}) {
     this.container = container;
     this.hooks = hooks;           // onSelect(obj), onChange(), colourOf(extruder)
     this.objects = [];
     this.selected = null;
-    this.mode = 'translate';
+    this.mode = null;   // aucun outil au départ, comme Orca (M / R / S ou la barre d'outils)
     this.layFlat = false;
     this.bed = { area: [[0, 0], [256, 0], [256, 256], [0, 256]], height: 256, exclude: [] };
     this.plateCount = 1; this.current = 0; this.plateNames = [''];   // plateaux multiples, en grille comme Orca
@@ -114,7 +124,7 @@ export class Plate {
     container.appendChild(r.domElement);
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(40, 1, 1, 20000);
+    this.camera = new THREE.PerspectiveCamera(30, 1, 1, 20000);   // champ étroit : peu de déformation, comme Orca
     this.camera.up.set(0, 0, 1);
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0x404050, 1.6));
     const dl = new THREE.DirectionalLight(0xffffff, 1.4);
@@ -245,7 +255,7 @@ export class Plate {
     this.resize();
     this.setBed(this.bed);
     this.view('iso');
-    const loop = () => { requestAnimationFrame(loop); this._syncClearance(); this.controls.update(); bedSeeThrough(this.bedGroup, this.camera); this.renderer.render(this.scene, this.camera); };
+    const loop = () => { requestAnimationFrame(loop); this._syncClearance(); this.controls.update(); bedSeeThrough(this.bedGroup, this.camera); this.renderer.render(this.scene, this.camera); this.hooks.onFrame?.(); };
     loop();
   }
 
@@ -279,6 +289,12 @@ export class Plate {
     const W = this.base.maxX - this.base.minX, D = this.base.maxY - this.base.minY;
     const cols = Math.ceil(Math.sqrt(count));
     return [(i % cols) * 1.2 * W, -Math.floor(i / cols) * 1.2 * D];
+  }
+
+  // point 3D -> pixels dans le canevas (pour les repères posés sur le plateau : nom, icônes, numéro)
+  toScreen(x, y, z = 0) {
+    const v = new THREE.Vector3(x, y, z).project(this.camera), c = this.renderer.domElement;
+    return { x: (v.x + 1) / 2 * c.clientWidth, y: (1 - v.y) / 2 * c.clientHeight, ok: v.z < 1 && v.z > -1 };
   }
 
   plateBox(i) {
@@ -407,8 +423,8 @@ export class Plate {
       if (this.plateCount > 1) {
         sub.add(mkLines([minX, minY, 0.05, maxX, minY, 0.05, maxX, minY, 0.05, maxX, maxY, 0.05, maxX, maxY, 0.05, minX, maxY, 0.05, minX, maxY, 0.05, minX, minY, 0.05],
           cur ? 0xe08a57 : 0x55606a, cur ? 1 : 0.6));
-        sub.add(this._plateLabel(i, cur, maxX, minY));
       }
+      sub.add(this._plateLabel(i, cur || this.plateCount === 1, maxX, minY));   // « 01 » même avec un seul plateau, comme Orca
       g.add(sub);
     }
   }
@@ -417,12 +433,12 @@ export class Plate {
   _plateLabel(i, cur, maxX, minY) {
     const c = document.createElement('canvas'); c.width = 128; c.height = 64;
     const x = c.getContext('2d');
-    x.font = 'bold 48px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+    x.font = 'bold 50px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillStyle = cur ? '#e08a57' : '#8a929b';
     x.fillText(String(i + 1).padStart(2, '0'), 64, 34);
-    const tex = new THREE.CanvasTexture(c);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(40, 20), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
-    m.position.set(maxX + 24, minY + 12, 0.1);
+    const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;   // couleur fidèle (sinon délavée)
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));
+    m.position.set(maxX + 34, minY + 16, 0.1);
     return m;
   }
 
@@ -431,8 +447,10 @@ export class Plate {
     const span = Math.max(maxX - minX, maxY - minY, this.bed.height);
     const t = new THREE.Vector3(cx, cy, 0);
     const d = span * 1.6;
+    // vue par défaut d'Orca : de face, plongée de 45°, plateau entier à l'écran avec une marge (Camera::zoom_to_bed)
+    const iso = orcaDefaultView(this.camera, maxX - minX, maxY - minY, cx, cy);
     const pos = {
-      iso: [cx - d * 0.45, cy - d * 0.75, d * 0.6], top: [cx, cy - 0.001, d * 1.1], bottom: [cx, cy + 0.001, -d],
+      iso, top: [cx, cy - 0.001, d * 1.1], bottom: [cx, cy + 0.001, -d],
       front: [cx, cy - d, span * 0.35], back: [cx, cy + d, span * 0.35], left: [cx - d, cy, span * 0.35], right: [cx + d, cy, span * 0.35],
     }[name] || null;
     if (!pos) return;
@@ -542,16 +560,18 @@ export class Plate {
     if (obj && obj.plate >= 0 && obj.plate !== this.current) this.setCurrent(obj.plate);
     if (obj) {
       obj.mesh.material.emissive.set(0x1f5f58);
-      this.gizmo.attach(obj.group);
-      this.gizmo.setMode(this.mode);
+      if (this.mode) { this.gizmo.attach(obj.group); this.gizmo.setMode(this.mode); } else this.gizmo.detach();
     } else {
       this.gizmo.detach();
     }
     this.hooks.onSelect?.(obj);
   }
 
+  // mode = 'translate' | 'rotate' | 'scale' | null (aucun outil : sélection et glisser-déplacer seulement, comme Orca)
   setMode(mode) {
-    this.mode = mode;
+    this.mode = mode || null;
+    if (!mode) { this.gizmo.detach(); return; }
+    if (this.selected && this.gizmo.object !== this.selected.group) this.gizmo.attach(this.selected.group);
     this.gizmo.setMode(mode);
     this.gizmo.showZ = mode !== 'translate'; // pas de flèche verticale ni de poignée libre : la pièce ne quitte pas le plateau
     this.gizmo.setSpace(mode === 'scale' ? 'local' : 'world');
@@ -830,7 +850,7 @@ export class Plate {
     this.paint = p;
     // en peinture : clic gauche = peindre ; rotation de la vue au clic droit, déplacement au clic milieu
     this.controls.mouseButtons = p?.active ? { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
-    if (p?.active) this.gizmo.detach(); else if (this.selected) this.gizmo.attach(this.selected.group);
+    if (p?.active || !this.mode) this.gizmo.detach(); else if (this.selected) this.gizmo.attach(this.selected.group);
     this.refreshPaint();
     if (this.brushCursor) this.brushCursor.visible = false;
   }

@@ -71,6 +71,13 @@ const EN = {
   'Arrière': 'Back', 'Répartir': 'Distribute', 'Options de disposition': 'Arrange options', 'Moteur': 'Engine', 'Autoriser la rotation': 'Allow rotation', 'Raccourcis clavier': 'Keyboard shortcuts',
   'Calibration': 'Calibration', 'Préparer ': 'Prepare', 'Séparer ': 'Split', 'Coupe': 'Cut', 'Projet': 'Project', 'Édition': 'Edit', 'Placement': 'Placement', 'Outils': 'Tools', 'Peinture': 'Painting',
   'Découpe et impression': 'Slicing and printing', 'Modèle 3D': '3D model', 'Langue : English': 'Language: Français', 'Fermer': 'Close', 'OK': 'OK', 'Annuler ': 'Cancel',
+  'Imprimer le plateau': 'Print plate', 'Envoyer sans lancer': 'Upload only', "Ajouter à la file d'attente": 'Add to queue',
+  'Exporter le G-code du plateau': 'Export plate G-code', 'Exporter le fichier découpé (3MF)': 'Export plate sliced file', 'Découper tous les plateaux': 'Slice all plates',
+  'Options de découpe': 'Slice options', "Options d'envoi": 'Print options', "Découpe d'abord le plateau": 'Slice the plate first',
+  'Monde': 'World', 'Absolue': 'Absolute', 'Relative': 'Relative', 'Taille': 'Size', 'Terminé': 'Done', "Fermer l'outil (Échap)": 'Close the tool (Esc)', "Nom de l'objet :": 'Object name:', 'Taille :': 'Size:', 'Volume :': 'Volume:', 'Triangles :': 'Triangles:',
+  'Réduire': 'Minimize', 'Repère des coordonnées': 'Coordinate system', "Tourner de cet angle à partir de l'orientation actuelle (Entrée pour appliquer)": 'Rotate by this angle from the current orientation (Enter to apply)',
+  'Sans titre': 'Untitled', 'Renommer le plateau': 'Rename plate', 'Supprimer le plateau': 'Delete plate', 'Orienter automatiquement les objets du plateau': 'Auto orient objects on this plate',
+  'Disposer les objets du plateau': 'Arrange objects on this plate', 'Réglages du plateau (type de plateau, séquence, vase)': 'Plate settings (bed type, sequence, spiral vase)',
 };
 const PATTERNS = [
   [/^(\d+) objet\(s\)$/, '$1 object(s)'], [/^Plateau (\d+)$/, 'Plate $1'], [/^couche (\d+) · ([\d.]+) mm$/, 'layer $1 · $2 mm'],

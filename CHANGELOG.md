@@ -21,12 +21,21 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 - Slicer : **barre d'outils identique à celle d'Orca** (même ordre, mêmes outils) : ajouter un plateau, ajouter / retirer une instance, séparer en objets, séparer en pièces, hauteur de couche variable, un bouton par peinture (supports, couture, fuzzy skin, couleurs). Les outils absents de la barre d'Orca passent dans un **menu clic droit sur l'objet** (supprimer, centrer, modificateur, SVG, simplifier, aligner, plages de hauteur, assembler). Annuler / rétablir, vues, raccourcis et aide sont en haut à droite, à côté de « Projet ».
 - Slicer : **menu clic droit d'Orca** sur une pièce : Cloner… (nombre de copies + disposition, Ctrl+K), Instances ▸ (ajouter, retirer, définir le nombre), Centrer, Transformer ▸ (miroirs, orienter, poser sur une face), Aligner/Répartir, Modifier ▸ (séparer, couper, booléen, simplifier, réparer, texture, assembler, export STL), Supprimer, Ajouter une pièce / partie négative / modificateur / bloqueur / générateur de supports ▸ (charger, cube, cylindre, sphère, cône, disque, tore, texte, SVG), Modificateur de plage de hauteur, Changer de filament ▸, paramètres de l'objet (modifier, copier, coller), Plus ▸ (peintures, hauteur variable, oreilles…). Nouvelles formes : cône, disque, tore.
 - Slicer : en mode Déplacer, **la pièce reste posée sur le plateau** (plus de flèche verticale ni de poignée libre).
+- Slicer façon Orca, **barre du haut** : onglets Préparer / Aperçu / Imprimante avec les icônes d'Orca, à gauche ; boutons **« Découper le plateau »** et **« Imprimer le plateau »** en haut à droite avec leur flèche d'options (découper tous les plateaux ; envoyer sans lancer, file d'attente, exporter le G-code ou le 3MF).
+- Slicer : **le panneau latéral reste affiché dans l'Aperçu** (comme Orca). La légende et l'estimation sont regroupées dans une colonne sombre à droite, façon Orca.
+- Slicer : **cadrage de caméra d'Orca** (de face, plongée de 40°, plateau entier, champ étroit) dans Préparer et l'Aperçu. L'Aperçu garde le plateau entier au lieu de zoomer sur la pièce.
+- Slicer : **panneaux d'outil d'Orca**. Déplacer (M), Pivoter (R) et Redimensionner (S) ouvrent un panneau sous la barre d'outils : Monde X/Y/Z, Position ; rotation Relative / Absolue ; Échelle % / Taille mm / échelle uniforme ; bouton Terminé. Un second clic, Échap ou Terminé ferme l'outil. Au départ aucun outil n'est actif : on sélectionne et on glisse les pièces directement, comme dans Orca.
+- Slicer : **infos de l'objet en bas à droite** (nom, taille, volume, triangles), comme Orca. Le panneau peut être réduit ou fermé.
+- Slicer : **repères sur chaque plateau** (Orca). Nom en haut à gauche (« Sans titre », clic pour renommer), colonne d'icônes à droite (supprimer, orienter, disposer, réglages du plateau) et grand numéro « 01 » posé sur le plateau, même avec un seul plateau.
+- Slicer : en mode « Objet », **la liste des objets passe dans le panneau latéral**, au-dessus des réglages de l'objet (mode Objects d'Orca). Le bouton Objet s'active dès qu'il y a une pièce et sélectionne la première si besoin.
 - Séchage : « chauffe douce ». La température de la résistance de la Box est plafonnée à la consigne + 15 °C (70 °C au maximum). Le chauffage est coupé au-delà de ce plafond, puis relancé quand elle est redescendue de 8 °C. Auparavant, l'air soufflé sur les bobines dépassait 100 °C pour une consigne de 45 °C.
 
 ### Modifié
 - Séchage de la Box : température réglable par pas de 5 °C ; valeur par défaut 45 °C (adaptée au PLA) au lieu de 50 °C.
 
 ### Corrigé
+- Slicer : Échap annule maintenant « Poser sur une face » (le mode restait actif et empêchait de glisser les pièces).
+- Slicer en anglais : 108 libellés récents du Slicer (menu clic droit, outils, etc.) manquaient dans le dictionnaire commun et restaient en français ; `scripts/sync_slicer_i18n.mjs` les recopie.
 - Box : une bobine associée à la main à un emplacement n'est plus remplacée par l'association automatique quand la Box
   garde les infos de la bobine précédente (puce RFID illisible ou arrachée). L'association automatique reprend dès que la
   Box annonce autre chose (nouvelle puce lue, synchronisation).

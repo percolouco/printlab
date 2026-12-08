@@ -459,3 +459,92 @@ kbd.custom { border-color: var(--accent); color: var(--accent); }
 .ctx-item.open > .ctx-sub { display: block; }
 .ctx-item.open > button { background: var(--panel2); }
 .ctx-label .swatch { width: 12px; height: 12px; border-radius: 3px; display: inline-block; border: 1px solid var(--line); }
+
+/* ================= façon OrcaSlicer : barre du haut, bouton Découper / Imprimer, barre d'outils, repli du panneau ================= */
+#tabs { justify-content: flex-start; gap: 0; }
+#tabs button { display: inline-flex; align-items: center; gap: 8px; padding: 0 22px; height: 46px; border-bottom: 0; font-weight: 500; color: var(--text); }
+#tabs button .orca-ico { width: 20px; height: 20px; }
+#tabs button:hover { background: var(--panel2); }
+#tabs button.active { background: var(--accent); color: var(--on-pri, #fff); }
+#tabs button.active .orca-ico { color: var(--on-pri, #fff); --accent: var(--on-pri, #fff); }
+.split { position: relative; display: inline-flex; align-items: stretch; height: 30px; border-radius: 15px; overflow: visible; }
+.split > button { border: 0; cursor: pointer; font: inherit; font-size: 13.5px; background: var(--accent); color: var(--on-pri, #fff); }
+.split .split-arrow { width: 26px; border-radius: 15px 0 0 15px; padding: 0; font-size: 13px; line-height: 1; border-right: 1px solid color-mix(in srgb, var(--on-pri, #fff) 35%, transparent); }
+.split .split-main { padding: 0 16px 0 12px; border-radius: 0 15px 15px 0; white-space: nowrap; }
+.split > button:hover { filter: brightness(1.08); }
+.split.open .menu-list { display: block; left: 0; right: auto; }
+.split .menu-list kbd { float: right; margin-left: 14px; color: var(--muted); font: 11px var(--mono, monospace); background: none; border: 0; }
+#print-split > button { background: color-mix(in srgb, var(--accent) 16%, var(--panel)); color: var(--text); }
+#print-split .split-arrow { border-right-color: var(--line); }
+#slice-bar #btn-slice-all { display: none !important; }
+#slice-bar { right: 12px; bottom: 10px; }
+/* barre d'outils : bande collée en haut du plateau, comme Orca */
+#toolbar { top: 0; border-radius: 0 0 6px 6px; border-top: 0; padding: 2px 6px; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+/* repli du panneau : bouton « < > » en haut à gauche du plateau (Orca) */
+#sidebar-toggle { top: 6px; left: 6px; transform: none; width: 26px; height: 26px; border: 1px solid var(--line); border-radius: 4px; font-size: 15px; }
+#sidebar-toggle:hover { width: 26px; }
+#tab-preview.active { display: flex; }
+#tab-preview > #sidebar { flex: none; }
+#preview-wrap { min-width: 0; }
+@media (max-width: 900px) {
+  #tabs button { padding: 0 10px; gap: 5px; }
+  #tabs button .orca-ico { width: 17px; height: 17px; }
+  .split .split-main { padding: 0 10px 0 8px; font-size: 12.5px; }
+  #print-split { display: none; }
+  #toolbar { top: 0; }
+}
+/* Aperçu façon Orca : légende + estimation dans une colonne à droite, panneau sombre translucide */
+#preview-side { position: absolute; top: 8px; right: 78px; z-index: 10; width: 400px; max-height: calc(100% - 70px); display: flex; flex-direction: column; gap: 0; overflow-y: auto;
+  background: rgba(38, 40, 44, .86); color: #eceff1; border-radius: 6px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); --text: #eceff1; --muted: #a9b0b6; --line: rgba(255, 255, 255, .14); --panel2: rgba(255, 255, 255, .08); }
+#preview-side .floating { position: static; background: none; border: 0; box-shadow: none; border-radius: 0; width: auto; max-height: none; overflow: visible; padding: 8px 12px; }
+#preview-side #stats { border-top: 1px solid var(--line); min-width: 0; }
+#preview-side #stats .actions, #preview-side #stats label:has(#act-name) { display: none !important; }
+#preview-side select { background: rgba(255, 255, 255, .08); color: #eceff1; border-color: rgba(255, 255, 255, .2); }
+#preview-side select option { color: #111; }
+#preview-side:not(:has(.floating:not(.hidden))) { display: none; }
+@media (max-width: 900px) { #preview-side { width: auto; left: 8px; right: 64px; max-height: 45%; } }
+/* panneau de l'outil (Déplacer / Pivoter / Redimensionner) façon Orca */
+#object-panel { width: auto; right: auto; border-radius: 0 0 6px 6px; padding: 10px 14px 8px; box-shadow: 0 2px 8px rgba(0, 0, 0, .12); }
+#object-panel .gp-grid { display: grid; grid-template-columns: auto 78px 78px 78px 24px; gap: 6px 8px; align-items: center; font-size: 13.5px; }
+#object-panel .gp-grid input { width: 78px; padding: 3px 5px; font-variant-numeric: tabular-nums; }
+#object-panel .gp-grid b { text-align: center; font-weight: 500; }
+#object-panel .ax-x { color: #e0303a; } #object-panel .ax-y { color: #3bb33b; } #object-panel .ax-z { color: #2f7bd9; }
+#object-panel .unit { color: var(--muted); }
+#object-panel .gp-space { color: var(--muted); font-size: 12.5px; }
+#object-panel .gp-foot { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+#object-panel .check { margin-top: 6px; }
+#object-panel[data-gmode="translate"] :is(.gp-rot, .gp-scale),
+#object-panel[data-gmode="rotate"] :is(.gp-move, .gp-scale),
+#object-panel[data-gmode="scale"] :is(.gp-move, .gp-rot) { display: none !important; }
+#pos-z:disabled { opacity: .6; }
+/* infos de l'objet, bas droite (Orca) */
+#obj-info { position: absolute; right: 10px; bottom: 54px; z-index: 9; min-width: 260px; padding: 8px 36px 8px 14px; border-left: 4px solid var(--accent);
+  background: color-mix(in srgb, var(--card) 96%, transparent); border-radius: 4px; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); font-size: 13.5px; line-height: 1.45; }
+#obj-info b { font-weight: 500; }
+#obj-info .icon { position: absolute; right: 6px; width: 22px; height: 22px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; }
+#obj-info-close { top: 6px; } #obj-info-min { bottom: 6px; }
+@media (max-width: 900px) {
+  #object-panel { left: 8px !important; right: 8px; top: auto !important; bottom: 64px; border-radius: 8px; }
+  #object-panel .gp-grid { grid-template-columns: auto 1fr 1fr 1fr 20px; }
+  #object-panel .gp-grid input { width: 100%; }
+  #obj-info { display: none; }
+}
+#obj-info i { font-style: normal; }
+#object-panel #obj-done { text-transform: none; letter-spacing: 0; font-family: inherit; font-size: 13px; padding: 3px 12px; }
+/* repères du plateau (Orca) */
+#plate-ovl { position: absolute; inset: 0; pointer-events: none; z-index: 5; overflow: hidden; }
+#tab-prepare:not(.active) #plate-ovl { display: none; }
+#plate-ovl .po > * { position: absolute; left: 0; top: 0; pointer-events: auto; transform-origin: 0 0; }
+#plate-ovl .po-name { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; cursor: pointer;
+  color: var(--accent); font-size: calc(12px * var(--s, 1)); font-weight: 600; white-space: nowrap; }
+#plate-ovl .po-name .orca-ico { width: calc(16px * var(--s, 1)); height: calc(16px * var(--s, 1)); color: var(--muted); --plate-ico-bg: transparent; }
+#plate-ovl .po-btns { display: flex; flex-direction: column; gap: calc(6px * var(--s, 1)); }
+#plate-ovl .po-btns button { background: none; border: 0; padding: 0; cursor: pointer; width: calc(32px * var(--s, 1)); height: calc(32px * var(--s, 1)); color: color-mix(in srgb, var(--text) 60%, transparent); }
+#plate-ovl .po-btns button:hover { color: var(--accent); }
+#plate-ovl .po-btns .orca-ico { width: 100%; height: 100%; }
+#plate-ovl { --plate-ico-bg: color-mix(in srgb, var(--text) 9%, transparent); }
+@media (max-width: 900px) { #plate-ovl .po-btns { display: none; } }
+/* liste des objets dans le panneau latéral (mode Objet, comme Orca) */
+#objects-panel.in-side { position: static; width: auto; max-height: 260px; margin: 8px 0; border-radius: 6px; box-shadow: none; background: var(--card); }
+#objects-panel.in-side .panel-title { cursor: default; }
+#objects-panel.in-side .panel-title::after { content: ''; }

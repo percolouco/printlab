@@ -644,10 +644,18 @@ function matchFilament(slot) {
 }
 
 // ---------- panneau de réglages ----------
+// Liste des objets : dans le panneau latéral en mode « Objet » (comme le mode Objects d'Orca), flottante sinon
+function placeObjectList() {
+  const list = $('objects-panel'), side = S.scope === 'object' && !matchMedia('(max-width: 900px)').matches;
+  if (side && !list.classList.contains('in-side')) { $('settings-pages').before(list); list.classList.add('in-side'); list.classList.remove('collapsed'); }
+  else if (!side && list.classList.contains('in-side')) { $('obj-ctx').before(list); list.classList.remove('in-side'); }
+}
+
 function renderPanel() {
   const obj = plate.selected;
-  $('scope-object').disabled = !obj;
+  $('scope-object').disabled = !plate.objects.length;
   if (S.scope === 'object' && !obj) S.scope = 'global';
+  placeObjectList();
   $('scope-seg').querySelectorAll('button').forEach((b) => b.classList.toggle('active', b.dataset.scope === S.scope));
   $('scope-object').textContent = obj ? (S.selectedPart ? 'Pièce' : 'Objet') : 'Objet';
   const target = S.selectedPart || obj;
@@ -889,11 +897,13 @@ function clearanceRadius(pi) {
   return (Number.isFinite(r) && r > 0 ? r : 40) / 2;
 }
 
+let plateReady = false;   // la boucle de rendu démarre dans le constructeur, avant que « plate » existe
 const plate = new Plate($('viewport'), {
   colourOf: (ext) => S.filaments[(ext || 1) - 1]?.colour || '#cccccc',
   onSelect: (obj) => { if (PAINT.active && !obj) paintToggle(false); if (BRIM.active && obj !== BRIM.obj) brimToggle(false); S.selectedPart = null; if (!obj && S.scope === 'object') S.scope = 'global'; renderObjectPanel(); renderObjectList(); renderPanel(); },
   onChange: () => { renderObjectList(); saveLocal(); updatePlateInfo(); },
   onTransform: () => renderObjectPanel(),
+  onFrame: () => { if (plateReady) updatePlateOverlay(); },
   onLayFlatDone: () => $('t-layflat').classList.remove('active'),
   onPlate: () => { renderPlates(); renderObjectList(); showJob(); saveLocal(); },
   onTowerMove: (pi, x, y) => { S.wipeTower[pi] = [x, y]; saveLocal(); toast(`Tour de purge du plateau ${pi + 1} : X ${x.toFixed(1)} · Y ${y.toFixed(1)}`, '', 2500); },
@@ -903,6 +913,7 @@ const plate = new Plate($('viewport'), {
   clearance: (pi) => clearanceRadius(pi),
   onTowerSelect: (t) => { if (t) toast('Tour de purge : fais-la glisser pour la déplacer (comme dans Orca)', '', 3000); },
 });
+plateReady = true;
 const preview = new Preview($('preview-viewport'));
 window.__plate = plate; window.__preview = preview;   // accès pour les tests automatiques (navigateur sans interface)
 
@@ -1026,6 +1037,57 @@ async function exportStl(all = false) {
 // ---------- plateaux ----------
 function plateLabel(i) { return plate.plateNames[i] || `Plateau ${i + 1}`; }
 
+async function renamePlate(i) {
+  const v = await prompt2('Nom du plateau', `Nom du plateau ${i + 1} (« - » pour retirer le nom)`, plate.plateNames[i] || '');
+  if (v === null || v === undefined) return;
+  plate.plateNames[i] = String(v).trim() === '-' ? '' : String(v).trim(); renderPlates(); renderObjectList(); saveLocal();
+}
+
+// Repères posés sur chaque plateau, comme Orca : nom en haut à gauche, colonne d'icônes à droite, grand numéro en bas à droite
+const PLATE_BTNS = [['plate_close', 'Supprimer le plateau', 'del'], ['plate_orient', 'Orienter automatiquement les objets du plateau', 'orient'],
+  ['plate_arrange', 'Disposer les objets du plateau', 'arrange'], ['plate_settings', 'Réglages du plateau (type de plateau, séquence, vase)', 'set']];
+let ovlKey = '';
+function updatePlateOverlay() {
+  const el = $('plate-ovl');
+  if (!el || !plate.base || !$('tab-prepare').classList.contains('active')) return;
+  const n = plate.plateCount;
+  const key = n + '|' + plate.plateNames.join('|') + '|' + plate.current;
+  if (key !== ovlKey) {
+    ovlKey = key;
+    el.innerHTML = Array.from({ length: n }, (_, i) => `<div class="po" data-i="${i}">
+      <button class="po-name ${i === plate.current ? 'cur' : ''}" data-act="name" title="Renommer le plateau"><span>${esc(plate.plateNames[i] || 'Sans titre')}</span><i data-orca="plate_name_edit"></i></button>
+      <div class="po-btns">${PLATE_BTNS.map(([ic, t, a]) => `<button data-act="${a}" title="${t}"><i data-orca="${ic}"></i></button>`).join('')}</div>
+      </div>`).join('');
+    el.querySelectorAll('i[data-orca]').forEach((x) => { const svg = ORCA_ICONS[x.dataset.orca]; if (svg) x.outerHTML = svg; });
+    el.querySelectorAll('.po button').forEach((b) => b.onclick = (e) => {
+      e.stopPropagation();
+      const i = +b.closest('.po').dataset.i, a = b.dataset.act;
+      if (a === 'name') return renamePlate(i);
+      if (a === 'set') return plateSettingsModal(i);
+      plate.setCurrent(i); renderPlates();
+      if (a === 'del') return $('plate-del').click();
+      plate.select(null);
+      if (a === 'orient') orientAction(); else doArrange();
+    });
+  }
+  for (const po of el.children) {
+    const b = plate.plateBox(+po.dataset.i);
+    const tl = plate.toScreen(b.minX, b.maxY), tr = plate.toScreen(b.maxX, b.maxY), br = plate.toScreen(b.maxX, b.minY);
+    const W = plate.renderer.domElement.clientWidth;
+    const vis = tl.ok && br.ok && tr.x > 0 && tl.x < W;
+    po.style.display = vis ? '' : 'none';
+    if (!vis) continue;
+    // taille des repères proportionnelle au plateau à l'écran (comme Orca), bornée
+    const scale = Math.max(0.45, Math.min(1.2, Math.hypot(br.x - tr.x, br.y - tr.y) / 430));
+    po.style.setProperty('--s', scale.toFixed(3));
+    po.children[0].style.transform = `translate(${tl.x}px, ${tl.y - 4}px) translateY(-100%)`;
+    // icônes le long du bord droit du plateau (qui penche avec la perspective), comme Orca
+    po.children[1].style.transform = `translate(${tr.x + 8 * scale}px, ${tr.y}px)`;
+    const btns = po.children[1].children, step = 38 * scale, slope = (br.x - tr.x) / Math.max(1, br.y - tr.y);
+    for (let k = 0; k < btns.length; k++) btns[k].style.transform = `translateX(${(k * step + 16 * scale) * slope}px)`;
+  }
+}
+
 function renderPlates() {
   const el = $('plates');
   const n = plate.plateCount;
@@ -1038,12 +1100,7 @@ function renderPlates() {
     `<button class="plate-chip add" id="plate-del" title="Supprimer le plateau actif et ses objets">${icon('trash', 13)}</button>`;
   el.querySelectorAll('[data-i]').forEach((b) => {
     b.onclick = () => { plate.setCurrent(+b.dataset.i); plate.view('iso'); };
-    b.ondblclick = async () => {
-      const i = +b.dataset.i;
-      const v = await prompt2('Nom du plateau', `Nom du plateau ${i + 1} (« - » pour retirer le nom)`, plate.plateNames[i] || '');
-      if (v === null || v === undefined) return;
-      plate.plateNames[i] = String(v).trim() === '-' ? '' : String(v).trim(); renderPlates(); renderObjectList(); saveLocal();
-    };
+    b.ondblclick = () => renamePlate(+b.dataset.i);
   });
   $('plate-add').onclick = () => { plate.addPlate(); };
   $('plate-set').onclick = () => plateSettingsModal(plate.current);
@@ -1189,13 +1246,62 @@ function renderObjectList() {
   updatePlateInfo();
 }
 
+function setGizmoMode(mode) {
+  plate.setMode(mode);
+  document.querySelectorAll('.tool.mode').forEach((x) => x.classList.toggle('active', x.dataset.mode === plate.mode));
+  renderObjectPanel();
+}
+
+// volume d'un maillage (somme des tétraèdres signés), mis en cache par géométrie
+function meshVolume(geo) {
+  if (geo.userData.volume != null) return geo.userData.volume;
+  const p = geo.attributes.position.array, idx = geo.index?.array;
+  let v = 0;
+  const n = idx ? idx.length : p.length / 3;
+  for (let i = 0; i < n; i += 3) {
+    const a = (idx ? idx[i] : i) * 3, b = (idx ? idx[i + 1] : i + 1) * 3, c = (idx ? idx[i + 2] : i + 2) * 3;
+    v += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) - p[a + 1] * (p[b] * p[c + 2] - p[b + 2] * p[c]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]);
+  }
+  geo.userData.volume = Math.abs(v / 6);
+  geo.userData.triangles = n / 3;
+  return geo.userData.volume;
+}
+
+// infos de l'objet sélectionné (bas droite, comme Orca) : nom, taille, volume, triangles
+let infoClosed = false;
+function renderObjectInfo(o) {
+  const el = $('obj-info');
+  el.classList.toggle('hidden', !o || infoClosed);
+  if (!o || infoClosed) return;
+  const g = o.group, bb = o.mesh.geometry.boundingBox, f = (x) => x.toFixed(2).replace(/\.?0+$/, '');
+  const vol = meshVolume(o.mesh.geometry) * Math.abs(g.scale.x * g.scale.y * g.scale.z);
+  const tri = o.mesh.geometry.userData.triangles || 0;
+  $('obj-info-body').innerHTML = `<div><span>Nom de l'objet :</span> <b>${esc(o.name)}</b></div>`
+    + (el.classList.contains('min') ? '' : `<div><span>Taille :</span> <i>${f((bb.max.x - bb.min.x) * g.scale.x)} x ${f((bb.max.y - bb.min.y) * g.scale.y)} x ${f((bb.max.z - bb.min.z) * g.scale.z)} mm</i></div>
+    <div><span>Volume :</span> <i>${f(vol)} mm³</i></div><div><span>Triangles :</span> <i>${tri}</i></div>`);
+}
+
+// le panneau de l'outil se place sous son bouton dans la barre d'outils (comme Orca)
+function placeGizmoPanel() {
+  const panel = $('object-panel'), btn = document.querySelector(`.tool.mode[data-mode="${plate.mode}"]`), host = $('viewport-wrap');
+  if (!btn || panel.classList.contains('hidden')) return;
+  const hb = host.getBoundingClientRect(), bb = btn.getBoundingClientRect(), tb = $('toolbar').getBoundingClientRect();
+  const w = panel.offsetWidth || 400;
+  panel.style.left = Math.max(8, Math.min(hb.width - w - 8, bb.left - hb.left - 20)) + 'px';
+  panel.style.top = (tb.bottom - hb.top + 2) + 'px';
+}
+
 function renderObjectPanel() {
   const o = plate.selected;
-  $('object-panel').classList.toggle('hidden', !o);
-  if (!o) return;
+  renderObjectInfo(o);
+  const show = !!o && !!plate.mode;
+  $('object-panel').classList.toggle('hidden', !show);
+  if (!show) return;
+  $('object-panel').dataset.gmode = plate.mode;
+  placeGizmoPanel();
   const g = o.group;
   const bb = o.mesh.geometry.boundingBox;
-  const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = Number(v).toFixed(2).replace(/\.?0+$/, ''); };
+  const set = (id, v) => { if (document.activeElement !== $(id)) $(id).value = Number(v).toFixed(2); };
   $('obj-name').textContent = o.name;
   $('obj-plate-row').classList.toggle('hidden', plate.plateCount < 2);
   if (plate.plateCount > 1 && document.activeElement !== $('obj-plate')) {
@@ -1231,10 +1337,20 @@ function bindObjectPanel() {
     plate.applyTransform(o, { size });
   });
   $('obj-close').onclick = (e) => { e.stopPropagation(); plate.select(null); };
-  $('obj-head').onclick = () => $('object-panel').classList.toggle('collapsed');
+  $('obj-done').onclick = () => setGizmoMode(null);
+  // rotation relative (Orca) : tourne de l'angle saisi puis remet le champ à 0
+  ['rel-x', 'rel-y', 'rel-z'].forEach((id, k) => $(id).onchange = () => {
+    const d = num(id); $(id).value = 0;
+    if (!d || !plate.selected) return;
+    const r = [num('rot-x'), num('rot-y'), num('rot-z')]; r[k] += d;
+    plate.applyTransform(plate.selected, { rot: r });
+  });
+  $('obj-info-close').onclick = () => { infoClosed = true; renderObjectInfo(plate.selected); };
+  $('obj-info-min').onclick = () => { $('obj-info').classList.toggle('min'); renderObjectInfo(plate.selected); };
+  addEventListener('resize', placeGizmoPanel);
   // petits écrans (mobile, tablette) : panneaux repliés par défaut, dépliés d'un toucher sur leur titre
   const narrow = matchMedia('(max-width: 900px)');
-  const fold = () => { $('object-panel').classList.toggle('collapsed', narrow.matches); $('objects-panel').classList.toggle('collapsed', narrow.matches); };
+  const fold = () => { $('objects-panel').classList.toggle('collapsed', narrow.matches); };
   fold(); narrow.addEventListener('change', fold);
   document.querySelector('#objects-panel .panel-title').onclick = (e) => { if (!e.target.closest('button, select, input')) $('objects-panel').classList.toggle('collapsed'); };
   // sections du panneau de gauche repliables (clic sur le titre), état mémorisé par navigateur
@@ -3234,6 +3350,8 @@ function onKey(e) {
     if (PAINT.active) { paintToggle(false); return; }
     if (plate.measuring) { plate.startMeasure(false); $('t-measure').classList.remove('active'); }
     if (BRIM.active) { brimToggle(false); return; }
+    if (plate.layFlat) { plate.layFlat = false; $('t-layflat').classList.remove('active'); return; }
+    if (plate.mode) { setGizmoMode(null); return; }   // Orca : Échap ferme d'abord l'outil actif
     S.multi.clear(); plate.select(null); renderObjectList(); return;
   }
   if (PAINT.active) {
@@ -3257,9 +3375,7 @@ function onKey(e) {
   if (k === 'PageDown') return go(() => nudgeSelection(0, 0, -45));
   if (k === 'a') return go(doArrange);   // Orca : A = tous les objets, Maj+A = plateau sélectionné ; ici la disposition agit sur le plateau courant
   if (k === 'q') return go(() => { if (e.shiftKey) plate.select(null); orientAction(); });
-  if (k === 'm') return document.querySelector('[data-mode=translate]').click();
-  if (k === 'r') return document.querySelector('[data-mode=rotate]').click();
-  if (k === 's') return document.querySelector('[data-mode=scale]').click();
+  if (k === 'm' || k === 'r' || k === 's') { const m = { m: 'translate', r: 'rotate', s: 'scale' }[k]; return setGizmoMode(plate.mode === m ? null : m); }
   if (k === 'f') return $('t-layflat').click();
   if (k === 'c') return go(cutModal);
   if (k === 't') return go(textModal);
@@ -3335,7 +3451,7 @@ function toggleSidebar(force) {
     btn.setAttribute('aria-expanded', String(!hide));
   }
   try { localStorage.setItem(SIDE_KEY, hide ? '1' : '0'); } catch { /* stockage indisponible */ }
-  requestAnimationFrame(() => plate.resize());
+  requestAnimationFrame(() => { plate.resize(); try { preview.resize(); } catch { /* pas encore créé */ } });
 }
 function initSidebarToggle() {
   const btn = $('sidebar-toggle'); if (!btn) return;
@@ -3346,6 +3462,12 @@ function initSidebarToggle() {
 }
 
 function showTab(name) {
+  // le panneau latéral (imprimante, filaments, réglages) reste affiché dans l'Aperçu, comme dans Orca
+  const narrow = matchMedia('(max-width: 900px)').matches;   // téléphone : panneau seulement dans Préparer
+  const side = $('sidebar'), host = name === 'preview' && !narrow ? $('tab-preview') : $('tab-prepare');
+  if (side && side.parentElement !== host && (name === 'preview' || name === 'prepare')) host.insertBefore(side, host.firstChild);
+  const tg = $('sidebar-toggle'), wrapV = name === 'preview' && !narrow ? $('preview-wrap') : $('viewport-wrap');
+  if (tg && (name === 'preview' || name === 'prepare') && tg.parentElement !== wrapV) wrapV.insertBefore(tg, wrapV.firstChild);
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + name));
   setDeviceActive(name === 'device');
@@ -3365,7 +3487,11 @@ function bind() {
   $('sync-box').onclick = syncBox;
   $('flush-btn').onclick = flushModal;
   $('opt-search').oninput = (e) => { S.search = e.target.value; renderPanel(); };
-  $('scope-seg').querySelectorAll('button').forEach((b) => b.onclick = () => { S.scope = b.dataset.scope; if (S.scope === 'global') S.selectedPart = null; renderPanel(); renderObjectList(); });
+  $('scope-seg').querySelectorAll('button').forEach((b) => b.onclick = () => {
+    // Orca : le mode « Objets » s'ouvre même sans sélection ; on prend alors le premier objet du plateau
+    if (b.dataset.scope === 'object' && !plate.selected) { const o = plate.objectsOf(plate.current)[0] || plate.objects[0]; if (!o) return; plate.select(o); }
+    S.scope = b.dataset.scope; if (S.scope === 'global') S.selectedPart = null; renderPanel(); renderObjectList();
+  });
 
   $('t-add').onclick = () => $('file-input').click();
   $('file-3mf').onchange = (e) => { const f = e.target.files[0]; e.target.value = ''; if (f) openProject3mf(f); };
@@ -3420,10 +3546,8 @@ function bind() {
     $(id).onclick = () => { if (PAINT.active && PAINT.mode === mode) { paintToggle(false); return; } PAINT.mode = mode; if (PAINT.active) { plate.setPaint({ ...PAINT }); renderPaintPanel(); paintButtons(); } else paintToggle(true); };
   }
   initObjectMenu();
-  document.querySelectorAll('.tool.mode').forEach((b) => b.onclick = () => {
-    document.querySelectorAll('.tool.mode').forEach((x) => x.classList.toggle('active', x === b));
-    plate.setMode(b.dataset.mode);
-  });
+  // Déplacer / Pivoter / Redimensionner : un clic active l'outil, un second clic (ou « Terminé », Échap) le ferme, comme Orca
+  document.querySelectorAll('.tool.mode').forEach((b) => b.onclick = () => setGizmoMode(plate.mode === b.dataset.mode ? null : b.dataset.mode));
   $('t-layflat').onclick = () => {
     plate.layFlat = !plate.layFlat;
     $('t-layflat').classList.toggle('active', plate.layFlat);
@@ -3445,6 +3569,22 @@ function bind() {
   $('btn-project').onclick = (e) => { e.stopPropagation(); pm.classList.toggle('open'); };
   document.addEventListener('click', () => pm.classList.remove('open'));
   pm.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => { pm.classList.remove('open'); projectAction(b.dataset.act); });
+  // Découper / Imprimer en haut à droite, avec la flèche d'options (comme les deux boutons d'Orca)
+  for (const id of ['slice-split', 'print-split']) {
+    const m = $(id);
+    m.querySelector('.split-arrow').onclick = (e) => { e.stopPropagation(); document.querySelectorAll('.split.open').forEach((x) => x !== m && x.classList.remove('open')); m.classList.toggle('open'); };
+    document.addEventListener('click', () => m.classList.remove('open'));
+  }
+  $('slice-split').querySelectorAll('[data-sl]').forEach((b) => b.onclick = () => { $('slice-split').classList.remove('open'); if (b.dataset.sl === 'all') sliceAll(); else slice(); });
+  const printAct = (k) => {
+    if (!S.job) { toast('Découpe d\'abord le plateau'); return; }
+    if (k === 'print') return sendToPrinter(true);
+    if (k === 'send') return sendToPrinter(false);
+    if (k === 'queue') return sendToPrinter(false, true);
+    location.href = k === 'gcode' ? `/slicer/api/jobs/${S.job.id}/gcode?download=true` : `/slicer/api/jobs/${S.job.id}/project`;
+  };
+  $('btn-print-top').onclick = () => printAct('print');
+  $('print-split').querySelectorAll('[data-pr]').forEach((b) => b.onclick = () => { $('print-split').classList.remove('open'); printAct(b.dataset.pr); });
 
   $('color-scheme').onchange = (e) => { preview.setScheme(e.target.value); renderLegend(); };
   $('show-travel').onchange = (e) => preview.setTravel(e.target.checked);

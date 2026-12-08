@@ -2,6 +2,7 @@
 // par couche en "tubes" de la largeur réelle des lignes, couleurs par type / filament / vitesse.
 import * as THREE from 'three';
 import { bedDecor, bedSeeThrough } from './bed.js';
+import { orcaDefaultView } from './plate.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
@@ -284,7 +285,7 @@ export class Preview {
     r.setClearColor(themeBg());
     container.appendChild(r.domElement);
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(40, 1, 0.5, 20000);
+    this.camera = new THREE.PerspectiveCamera(30, 1, 0.5, 20000);
     this.camera.up.set(0, 0, 1);
     this.controls = new OrbitControls(this.camera, r.domElement);
     this.controls.enableDamping = true; this.controls.dampingFactor = 0.15; this.controls.screenSpacePanning = true;
@@ -363,9 +364,10 @@ export class Preview {
     const b = this.bedBox || { cx: 0, cy: 0, minX: -100, maxX: 100, minY: -100, maxY: 100, h: 200 };
     const span = Math.max(b.maxX - b.minX, b.maxY - b.minY);
     const d = span * 1.4;
-    let t = new THREE.Vector3(b.cx, b.cy, 0);
-    if (this.data?.bbox) { const c = new THREE.Vector3(); this.data.bbox.getCenter(c); t = c; t.z *= 0.5; }
-    const pos = { iso: [t.x - d * 0.4, t.y - d * 0.7, d * 0.55], top: [t.x, t.y - 0.001, d] }[name] || [t.x - d * 0.4, t.y - d * 0.7, d * 0.55];
+    // comme Orca : l'Aperçu garde le cadrage du plateau entier (pas de zoom sur la pièce)
+    const t = new THREE.Vector3(b.cx, b.cy, 0);
+    const iso = orcaDefaultView(this.camera, b.maxX - b.minX, b.maxY - b.minY, b.cx, b.cy);
+    const pos = { iso, top: [t.x, t.y - 0.001, d] }[name] || iso;
     this.camera.position.set(...pos);
     this.controls.target.copy(t);
     this.controls.update();

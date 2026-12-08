@@ -9,8 +9,8 @@ import json, re, sys
 from pathlib import Path
 
 SRC = Path('/opt/orca/resources/images')
-NAMES = ['instance_add', 'instance_remove', 'mmu_segmentation', 'split_objects', 'split_parts', 'toolbar_add_plate', 'toolbar_arrange', 'toolbar_assembly', 'toolbar_brimears', 'toolbar_cut', 'toolbar_flatten', 'toolbar_fuzzy_skin_paint', 'toolbar_measure', 'toolbar_meshboolean', 'toolbar_move', 'toolbar_open', 'toolbar_orient', 'toolbar_rotate', 'toolbar_scale', 'toolbar_seam', 'toolbar_support', 'toolbar_text', 'toolbar_texture_displacement', 'toolbar_variable_layer_height', 'topbar_redo', 'topbar_undo']
-MAIN = r'#(?:2b3436|262e30|949494|fff|ffffff|7c8282|b6b6b6)\b'
+NAMES = ['instance_add', 'instance_remove', 'mmu_segmentation', 'plate_arrange', 'plate_close', 'plate_name_edit', 'plate_orient', 'plate_settings', 'split_objects', 'split_parts', 'tab_3d_active', 'tab_monitor_active', 'tab_preview_active', 'toolbar_add_plate', 'toolbar_arrange', 'toolbar_assembly', 'toolbar_brimears', 'toolbar_cut', 'toolbar_flatten', 'toolbar_fuzzy_skin_paint', 'toolbar_measure', 'toolbar_meshboolean', 'toolbar_move', 'toolbar_open', 'toolbar_orient', 'toolbar_rotate', 'toolbar_scale', 'toolbar_seam', 'toolbar_support', 'toolbar_text', 'toolbar_texture_displacement', 'toolbar_variable_layer_height', 'topbar_redo', 'topbar_undo']
+MAIN = r'#(?:2b3436|262e30|949494|fff|ffffff|7c8282|b6b6b6|545454)\b'
 out = {}
 for n in NAMES:
     s = (SRC / f'{n}.svg').read_text()
@@ -20,6 +20,7 @@ for n in NAMES:
     s = re.sub(r'\s(width|height)="[^"]*"', '', s, count=2)  # taille fixée par le CSS
     s = re.sub(r'#009688\b', 'var(--accent)', s, flags=re.I)
     s = re.sub(MAIN, 'currentColor', s, flags=re.I)
+    s = re.sub(r'#e9e9e9\b', 'var(--plate-ico-bg, #e9e9e9)', s, flags=re.I)  # fond des icônes posées sur le plateau
     s = re.sub(r'fill="#b9c7ce"', 'fill="currentColor" fill-opacity=".25"', s, flags=re.I)
     s = s.replace('<svg ', '<svg class="orca-ico" aria-hidden="true" ', 1)
     out[n] = re.sub(r'\s+', ' ', s).strip()
