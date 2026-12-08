@@ -558,3 +558,16 @@ kbd.custom { border-color: var(--accent); color: var(--accent); }
 .navcube canvas { display: block; }
 #objects-panel:not(.in-side) { bottom: 128px; }
 @media (max-width: 900px) { .navcube { display: none; } #objects-panel:not(.in-side) { bottom: auto; } }
+/* téléphone : onglets en icônes seules, Découper compact, légende de l'Aperçu plus petite */
+@media (max-width: 600px) {
+  #tabs { flex: none; }
+  #tabs button { padding: 0 10px; }
+  #tabs .tab-lbl { display: none; }
+  #slice-split .split-arrow { display: none; }
+  #slice-split .split-main { border-radius: 15px; padding: 0 12px; font-size: 12.5px; }
+  .top-right { gap: 4px; min-width: 0; flex: 1; }
+  #preview-side { max-height: 38%; font-size: 12px; }
+  #preview-side .floating { padding: 6px 10px; }
+}
+/* téléphone : « Imprimer le plateau » n'est pas dans la barre du haut, les boutons d'envoi restent dans le résumé */
+@media (max-width: 900px) { #preview-side #stats .actions { display: flex !important; } }

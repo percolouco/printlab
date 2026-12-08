@@ -28,9 +28,9 @@
 <script>try{const h=new Set(JSON.parse(localStorage.getItem("pl-hidden-menus")||"[]"));document.querySelectorAll("#nav [data-menu]").forEach(e=>{if(h.has(e.dataset.menu)&&e.dataset.menu!=="slicer")e.hidden=true})}catch(e){}</script>
 <header id="topbar">
   <nav id="tabs">
-    <button data-tab="prepare" class="active"><i data-orca="tab_3d_active"></i>Préparer</button>
-    <button data-tab="preview"><i data-orca="tab_preview_active"></i>Aperçu</button>
-    <button data-tab="device"><i data-orca="tab_monitor_active"></i>Imprimante <span id="dev-badge" class="badge"></span></button>
+    <button data-tab="prepare" class="active"><i data-orca="tab_3d_active"></i><span class="tab-lbl">Préparer</span></button>
+    <button data-tab="preview"><i data-orca="tab_preview_active"></i><span class="tab-lbl">Aperçu</span></button>
+    <button data-tab="device"><i data-orca="tab_monitor_active"></i><span class="tab-lbl">Imprimante</span> <span id="dev-badge" class="badge"></span></button>
   </nav>
   <div class="top-right">
     <div class="split menu" id="slice-split">
