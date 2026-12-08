@@ -14,6 +14,7 @@ versions selon [SemVer](https://semver.org/lang/fr/).
   Un appui sur la notification ouvre la page Imprimante.
 - Paramètres → Alertes : interrupteur **« Alertes via Home Assistant »** pour couper les canaux HA sans effacer leur liste.
 - Réglages partagés entre appareils : le thème, la période du tableau de bord, les réglages du Slicer (langue, panneaux repliés, raccourcis) et le projet en cours du Slicer sont maintenant enregistrés sur le serveur (`/api/prefs`). On les retrouve sur n'importe quel PC ou téléphone. Quand ils diffèrent, c'est la modification la plus récente qui gagne. Un projet Slicer vide n'écrase jamais un projet qui contient des objets.
+- Slicer : **flèche au bord du plateau pour masquer / afficher le panneau latéral** (imprimante, filaments, réglages), afin de donner tout l'écran au plateau. Sur téléphone, la flèche est en bas. Raccourci Maj+Tab. L'état est mémorisé sur chaque appareil.
 - Séchage : « chauffe douce ». La température de la résistance de la Box est plafonnée à la consigne + 15 °C (70 °C au maximum). Le chauffage est coupé au-delà de ce plafond, puis relancé quand elle est redescendue de 8 °C. Auparavant, l'air soufflé sur les bobines dépassait 100 °C pour une consigne de 45 °C.
 
 ### Modifié

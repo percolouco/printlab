@@ -1239,6 +1239,7 @@ function bindObjectPanel() {
   // sections du panneau de gauche repliables (clic sur le titre), état mémorisé par navigateur
   let folded = {};
   try { folded = JSON.parse(localStorage.getItem('slicer-folded') || '{}') || {}; } catch { /* stockage indisponible */ }
+  initSidebarToggle();
   for (const p of document.querySelectorAll('#sidebar .panel[data-fold]')) {
     const k = p.dataset.fold;
     p.classList.toggle('folded', !!folded[k]);
@@ -3043,7 +3044,7 @@ function onKey(e) {
   if (ctrl && /^[0-7]$/.test(k)) return go(() => { const v = ['iso', 'top', 'bottom', 'front', 'back', 'left', 'right', 'iso'][+k]; (prev ? preview : plate).view?.(v); });
   if (k === '?') return go(shortcutsModal);
   if (k === 'Tab' && !ctrl) return go(() => {
-    if (e.shiftKey) { $('sidebar').classList.toggle('collapsed'); plate.resize(); return; }
+    if (e.shiftKey) { toggleSidebar(); return; }
     showTab(prep ? 'preview' : 'prepare');
   });
   if (prev) {
@@ -3178,6 +3179,31 @@ function startTour(force = false) {
 }
 
 // ---------- onglets ----------
+// Panneau latéral (Préparer) masquable : bouton-flèche au bord du plateau ou Maj+Tab ; état gardé dans le navigateur.
+const SIDE_KEY = 'slicer-sidebar-collapsed';
+function toggleSidebar(force) {
+  const side = $('sidebar'), btn = $('sidebar-toggle');
+  const hide = force === undefined ? !side.classList.contains('collapsed') : !!force;
+  side.classList.toggle('collapsed', hide);
+  $('tab-prepare').classList.toggle('side-collapsed', hide);
+  if (btn) {
+    const narrow = matchMedia('(max-width: 900px)').matches;
+    btn.textContent = narrow ? (hide ? '˄' : '˅') : (hide ? '›' : '‹');
+    btn.title = hide ? 'Afficher le panneau latéral (Maj+Tab)' : 'Masquer le panneau latéral (Maj+Tab)';
+    btn.setAttribute('aria-label', hide ? 'Afficher le panneau latéral' : 'Masquer le panneau latéral');
+    btn.setAttribute('aria-expanded', String(!hide));
+  }
+  try { localStorage.setItem(SIDE_KEY, hide ? '1' : '0'); } catch { /* stockage indisponible */ }
+  requestAnimationFrame(() => plate.resize());
+}
+function initSidebarToggle() {
+  const btn = $('sidebar-toggle'); if (!btn) return;
+  btn.addEventListener('click', () => toggleSidebar());
+  let hide = false; try { hide = localStorage.getItem(SIDE_KEY) === '1'; } catch { /* stockage indisponible */ }
+  toggleSidebar(hide);
+  matchMedia('(max-width: 900px)').addEventListener('change', () => toggleSidebar($('sidebar').classList.contains('collapsed')));
+}
+
 function showTab(name) {
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('active', b.dataset.tab === name));
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + name));

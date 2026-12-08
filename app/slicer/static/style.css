@@ -319,6 +319,15 @@ table.cmp td.v { font-family: ui-monospace, monospace; max-width: 220px; }
 /* ---------- raccourcis, annuler / rétablir, panneau replié ---------- */
 .tool[disabled] { opacity: .35; pointer-events: none; }
 #sidebar.collapsed { display: none; }
+#sidebar-toggle { position: absolute; left: 0; top: 50%; transform: translateY(-50%); z-index: 7; width: 16px; height: 56px; padding: 0;
+  border: 1px solid var(--line); border-left: 0; border-radius: 0 6px 6px 0; background: var(--bg2); color: var(--muted);
+  font-size: 16px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+#sidebar-toggle:hover { color: var(--accent); background: var(--bg3, var(--bg2)); width: 20px; }
+@media (max-width: 900px) {
+  #sidebar-toggle { top: auto; bottom: 0; left: 50%; transform: translateX(-50%); width: 56px; height: 16px; border: 1px solid var(--line); border-bottom: 0; border-radius: 6px 6px 0 0; }
+  #sidebar-toggle:hover { width: 56px; height: 20px; }
+  #tab-prepare.active.side-collapsed #viewport-wrap { height: 100%; flex: 1; }
+}
 .keys-help { columns: 2 280px; column-gap: 22px; max-height: 70vh; overflow: auto; }
 .keys-help section { break-inside: avoid; margin-bottom: 12px; }
 .keys-help h4 { margin: 0 0 4px; font-size: 12px; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); }
