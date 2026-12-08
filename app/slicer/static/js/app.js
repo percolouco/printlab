@@ -902,7 +902,7 @@ let plateReady = false;   // la boucle de rendu démarre dans le constructeur, a
 const plate = new Plate($('viewport'), {
   colourOf: (ext) => S.filaments[(ext || 1) - 1]?.colour || '#cccccc',
   onSelect: (obj) => { if (PAINT.active && !obj) paintToggle(false); if (BRIM.active && obj !== BRIM.obj) brimToggle(false); S.selectedPart = null; if (!obj && S.scope === 'object') S.scope = 'global'; renderObjectPanel(); renderObjectList(); renderPanel(); },
-  onChange: () => { renderObjectList(); saveLocal(); updatePlateInfo(); },
+  onChange: () => { renderObjectList(); saveLocal(); updatePlateInfo(); const j = S.jobs[plate.current]; if (j && !j.stale) { j.stale = true; updateTopButtons(); } },
   onTransform: () => renderObjectPanel(),
   onFrame: () => { if (plateReady) updatePlateOverlay(); },
   onLayFlatDone: () => $('t-layflat').classList.remove('active'),
@@ -1092,6 +1092,13 @@ function updatePlateOverlay() {
   }
 }
 
+// Comme Orca : « Découper » grisé quand le plateau est déjà découpé et à jour, « Imprimer » grisé tant qu'il ne l'est pas
+function updateTopButtons() {
+  const j = S.jobs?.[plate.current];
+  $('slice-split')?.classList.toggle('muted', !!j && !j.stale);
+  $('print-split')?.classList.toggle('muted', !j);
+}
+
 function renderPlates() {
   const el = $('plates');
   const n = plate.plateCount;
@@ -1123,6 +1130,7 @@ function renderPlates() {
     plate.removePlate(i);
   };
   $('btn-slice-all').classList.toggle('hidden', n < 2);
+  updateTopButtons();
 }
 
 // ---------- tour de purge ----------
@@ -2617,6 +2625,7 @@ function showJob() {
     ['layer-slider-wrap', 'move-slider-wrap', 'legend', 'stats', 'ticks'].forEach((id) => $(id).classList.add('hidden'));
     preview.clear?.();
     renderPlateThumbs();
+    updateTopButtons();
     return;
   }
   preview.toolColours = S.filaments.map((f) => f.colour);
@@ -2624,6 +2633,7 @@ function showJob() {
   preview.load(S.gcodeData);
   setupPreviewUI();
   renderPlateThumbs();
+  updateTopButtons();
 }
 
 // ---------- changements par couche (curseur de l'aperçu) ----------

@@ -593,3 +593,5 @@ kbd.custom { border-color: var(--accent); color: var(--accent); }
 #plate-thumbs .pthumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
 #plate-thumbs .pthumb b { position: absolute; left: 7px; top: 4px; font-size: 13px; font-weight: 500; color: var(--text); }
 @media (max-width: 900px) { #plate-thumbs { display: none; } }
+.split.muted > button { background: color-mix(in srgb, var(--muted) 28%, var(--panel)); color: var(--muted); }
+.split.muted .split-arrow { border-right-color: var(--line); }
