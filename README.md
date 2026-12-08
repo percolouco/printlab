@@ -111,6 +111,7 @@ L'interface existe en **français et en anglais** (choix dans **Paramètres → 
 
 ### ✂️ Slicer (OrcaSlicer dans le navigateur)
 - Le **moteur est le vrai OrcaSlicer** (en ligne de commande, dans le conteneur) : même G-code qu'Orca pour le même projet.
+- **Interface calquée sur Orca** : mêmes onglets, boutons Découper / Imprimer, barre d'outils et icônes d'Orca, panneaux Déplacer / Pivoter / Redimensionner, menu clic droit, cube de navigation, repères du plateau, souris et raccourcis d'Orca.
 - Plateaux multiples, import STL / 3MF / STEP / OBJ, ouverture et enregistrement de projets `.3mf` compatibles Orca.
 - Profils système et utilisateur, niveaux Simple / Avancé / Développeur, « Mes filaments », « Mes imprimantes ».
 - Multi-couleurs : purge calculée comme Orca, tour de purge, changements par couche, **peinture** des couleurs, coutures et supports.

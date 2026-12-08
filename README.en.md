@@ -112,6 +112,7 @@ The interface is available in **English and French** (**Settings → Appearance 
 
 ### ✂️ Slicer (OrcaSlicer in the browser)
 - The **engine is the real OrcaSlicer** (command line, inside the container): same G-code as Orca for the same project.
+- **Interface modelled on Orca**: same tabs, Slice / Print buttons, Orca toolbar and icons, Move / Rotate / Scale panels, right-click menu, navigation cube, plate overlays, Orca mouse controls and shortcuts.
 - Multiple plates, STL / 3MF / STEP / OBJ import, opening and saving Orca-compatible `.3mf` projects.
 - System and user presets, Simple / Advanced / Developer levels, "My filaments", "My printers".
 - Multi-color: purge computed like Orca, prime tower, per-layer changes, **painting** of colors, seams and supports.
