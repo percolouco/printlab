@@ -1,7 +1,7 @@
 // Aperçu du G-code (onglet Aperçu) : lecture du G-code produit par Orca, affichage couche
 // par couche en "tubes" de la largeur réelle des lignes, couleurs par type / filament / vitesse.
 import * as THREE from 'three';
-import { bedDecor } from './bed.js';
+import { bedDecor, bedSeeThrough } from './bed.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
 import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
@@ -298,7 +298,7 @@ export class Preview {
     this.materials = [];
     new ResizeObserver(() => this.resize()).observe(container);
     this.resize();
-    const loop = () => { requestAnimationFrame(loop); if (this.container.offsetParent) { this.controls.update(); r.render(this.scene, this.camera); } };
+    const loop = () => { requestAnimationFrame(loop); if (this.container.offsetParent) { this.controls.update(); bedSeeThrough(this.bedGroup, this.camera); r.render(this.scene, this.camera); } };
     loop();
   }
 
@@ -310,7 +310,7 @@ export class Preview {
   }
 
   setBed(area, height) {
-    this.bedGroup.clear();
+    this.bedGroup.clear(); this.bedGroup.userData.seeThrough = undefined;
     const xs = area.map((p) => p[0]), ys = area.map((p) => p[1]);
     const minX = Math.min(...xs), maxX = Math.max(...xs), minY = Math.min(...ys), maxY = Math.max(...ys);
     this.bedBox = { minX, maxX, minY, maxY, cx: (minX + maxX) / 2, cy: (minY + maxY) / 2, h: height };

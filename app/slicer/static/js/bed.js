@@ -88,3 +88,22 @@ export function bedDecor(area, assets, { dim = false } = {}) {
   }
   return grp;
 }
+
+// Vue de dessous (caméra sous le plateau) : plateau quasi transparent pour voir le dessous des pièces, comme Orca
+// (Bed3D / PartPlate::render avec bottom = true). Les surfaces deviennent translucides et n'occultent plus rien ;
+// les traits (grille, contours) restent visibles. Ne fait quelque chose que quand l'état change.
+export function bedSeeThrough(group, camera, opacity = 0.15) {
+  const below = camera.position.z < -0.5;
+  if (group.userData.seeThrough === below) return;
+  group.userData.seeThrough = below;
+  group.traverse((o) => {
+    if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
+    const mat = o.material, u = o.userData;
+    if (!u.seeThroughSaved) u.seeThroughSaved = { transparent: mat.transparent, opacity: mat.opacity, depthWrite: mat.depthWrite };
+    const sv = u.seeThroughSaved;
+    mat.transparent = below ? true : sv.transparent;
+    mat.opacity = below ? sv.opacity * opacity : sv.opacity;
+    mat.depthWrite = below ? false : sv.depthWrite;
+    mat.needsUpdate = true;
+  });
+}

@@ -5,7 +5,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import { api } from './api.js';
 import { PaintLayer, MODES } from './paint.js';
-import { bedDecor } from './bed.js';
+import { bedDecor, bedSeeThrough } from './bed.js';
 import { computeBoundsTree, disposeBoundsTree, acceleratedRaycast } from 'three/addons/three-mesh-bvh.js';
 
 // Gros modèles : arbre de volumes englobants (three-mesh-bvh, MIT) pour le lancer de rayons (sélection, peinture, mesure).
@@ -180,7 +180,7 @@ export class Plate {
     this.resize();
     this.setBed(this.bed);
     this.view('iso');
-    const loop = () => { requestAnimationFrame(loop); this._syncClearance(); this.controls.update(); this.renderer.render(this.scene, this.camera); };
+    const loop = () => { requestAnimationFrame(loop); this._syncClearance(); this.controls.update(); bedSeeThrough(this.bedGroup, this.camera); this.renderer.render(this.scene, this.camera); };
     loop();
   }
 
@@ -293,7 +293,7 @@ export class Plate {
 
   _drawBeds() {
     const g = this.bedGroup;
-    g.clear();
+    g.clear(); g.userData.seeThrough = undefined;
     const { minX, maxX, minY, maxY } = this.base;
     const pts = this.bed.area;
     const mkLines = (arr, color, opacity) => {
