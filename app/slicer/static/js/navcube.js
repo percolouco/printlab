@@ -13,12 +13,18 @@ const DIRS = {
   right: [1, 0, 0], left: [-1, 0, 0], top: [0, -0.0001, 1], bottom: [0, 0.0001, -1], front: [0, -1, 0], back: [0, 1, 0],
 };
 
+// thème sombre : cube sombre (comme Orca en mode sombre), d'après la couleur de fond de la page
+function isDark() {
+  const m = /(\d+)\D+(\d+)\D+(\d+)/.exec(getComputedStyle(document.body).backgroundColor || '');
+  return m ? (0.299 * m[1] + 0.587 * m[2] + 0.114 * m[3]) < 110 : false;
+}
+
 function faceTexture(text, hover) {
   const c = document.createElement('canvas'); c.width = c.height = 128;
-  const x = c.getContext('2d');
-  x.fillStyle = hover ? '#f0b48f' : '#d9dcdf'; x.fillRect(0, 0, 128, 128);
-  x.strokeStyle = '#9aa1a8'; x.lineWidth = 4; x.strokeRect(2, 2, 124, 124);
-  x.fillStyle = '#3a3f45'; x.textAlign = 'center'; x.textBaseline = 'middle';
+  const x = c.getContext('2d'), dark = isDark();
+  x.fillStyle = hover ? (dark ? '#a5643c' : '#f0b48f') : (dark ? '#3c4249' : '#d9dcdf'); x.fillRect(0, 0, 128, 128);
+  x.strokeStyle = dark ? '#5d656e' : '#9aa1a8'; x.lineWidth = 4; x.strokeRect(2, 2, 124, 124);
+  x.fillStyle = dark ? '#e4e9ee' : '#3a3f45'; x.textAlign = 'center'; x.textBaseline = 'middle';
   let px = 30;   // police réduite pour que les mots longs (« Dessous », « Arrière ») tiennent dans la face
   do { x.font = `600 ${px}px system-ui, sans-serif`; px -= 1; } while (px > 14 && x.measureText(text).width > 112);
   x.fillText(text, 64, 66);
