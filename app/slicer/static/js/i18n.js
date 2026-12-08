@@ -82,6 +82,7 @@ const EN = {
   'Aligner à gauche du plateau': 'Align to plate left', 'Centrer en X sur le plateau': 'Center on plate (X)', 'Aligner à droite du plateau': 'Align to plate right',
   "Aligner à l'avant du plateau": 'Align to plate front', 'Centrer en Y sur le plateau': 'Center on plate (Y)', "Aligner à l'arrière du plateau": 'Align to plate back',
   'Traitement': 'Process',
+  'Temps': 'Time', 'Utilisation': 'Usage',
 };
 const PATTERNS = [
   [/^(\d+) objet\(s\)$/, '$1 object(s)'], [/^Plateau (\d+)$/, 'Plate $1'], [/^couche (\d+) · ([\d.]+) mm$/, 'layer $1 · $2 mm'],

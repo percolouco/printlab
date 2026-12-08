@@ -579,3 +579,9 @@ kbd.custom { border-color: var(--accent); color: var(--accent); }
 #object-panel .gp-align .orca-ico { width: 100%; height: 100%; }
 .panel-title .fold-t { display: inline-flex; align-items: center; gap: 7px; }
 .panel-title .fold-t .orca-ico { width: 18px; height: 18px; color: var(--text); }
+/* légende « Type de ligne » d'Orca : Temps, %, Utilisation (m, g) */
+#legend-items .legend-item { grid-template-columns: 14px 1fr auto auto auto auto; }
+#legend-items .legend-item:not(:has(.v + .v + .v)) { grid-template-columns: 14px 1fr auto auto; }
+#legend-items .legend-head { cursor: default; font-weight: 600; }
+#legend-items .legend-head .v, #legend-items .legend-head span { color: var(--text); }
+#legend-items .legend-head:hover { background: none; }

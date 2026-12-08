@@ -55,7 +55,7 @@ export function parseGcode(text, onProgress) {
   let x = 0, y = 0, z = 0, e = 0, f = 3000, absPos = true, absE = false, totalTime = 0;
   let type = tid('Custom'), tool = 0, width = 0.45, height = 0.2, layer = -1;
   const toolsUsed = new Set();
-  const typeTime = new Map(), typeLen = new Map();
+  const typeTime = new Map(), typeLen = new Map(), typeE = new Map();   // typeE : filament consommé par type et par outil (colonne « Utilisation » d'Orca)
 
   // Les extrusions du G-code de démarrage (ligne de purge…) sont rattachées à la 1re couche
   let implicit = false;
@@ -91,6 +91,7 @@ export function parseGcode(text, onProgress) {
       lastType = type;
       typeTime.set(type, (typeTime.get(type) || 0) + len / Math.max(f / 60, 1));
       typeLen.set(type, (typeLen.get(type) || 0) + len);
+      { const kk = type + '|' + tool; typeE.set(kk, (typeE.get(kk) || 0) + de); }
       toolsUsed.add(tool);
     } else if (len > 0.01) {
       trav.pos.push(x0, y0, z0, x1, y1, z1);
@@ -229,6 +230,7 @@ export function parseGcode(text, onProgress) {
     },
     trav: { pos: new Float32Array(trav.pos), layer: Uint32Array.from(trav.layer) },
     typeTime, typeLen,
+    typeUse: (() => { const m = new Map(); for (const [kk, mm] of typeE) { const [ty, t] = kk.split('|').map(Number); const u = m.get(ty) || { mm: 0, g: 0 }; u.mm += mm; u.g += mm * filArea / 1000 * (densities[t] || 1.24); m.set(ty, u); } return m; })(),
   };
 }
 
@@ -528,12 +530,13 @@ export class Preview {
     const d = this.data;
     if (this.scheme === 'type') {
       const total = [...d.typeTime.values()].reduce((a, b) => a + b, 0) || 1;
-      return d.types.filter((t) => d.typeLen.get(d.types.indexOf(t))).map((t) => {
+      return `<div class="legend-item legend-head"><span></span><span>Type de ligne</span><span class="v">Temps</span><span class="v">%</span><span class="v">Utilisation</span><span></span></div>` + d.types.filter((t) => d.typeLen.get(d.types.indexOf(t))).map((t) => {
         const i = d.types.indexOf(t);
-        const tt = d.typeTime.get(i) || 0;
+        const tt = d.typeTime.get(i) || 0, u = d.typeUse?.get(i);
         return `<div class="legend-item ${this.hiddenTypes.has(t) ? 'off' : ''}" data-type="${esc(t)}">
           <span class="swatch" style="background:${TYPE_COLORS[t] || '#ccc'}"></span><span>${esc(typeLabel(t))}</span>
-          <span class="v">${fmtDuration(tt)}</span><span class="v">${(tt / total * 100).toFixed(1)}%</span></div>`;
+          <span class="v">${fmtDuration(tt)}</span><span class="v">${(tt / total * 100).toFixed(1)}%</span>
+          <span class="v">${u ? (u.mm / 1000).toFixed(2) + ' m' : ''}</span><span class="v">${u ? u.g.toFixed(2) + ' g' : ''}</span></div>`;
       }).join('');
     }
     if (this.scheme === 'tool') {

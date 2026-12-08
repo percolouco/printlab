@@ -2288,4 +2288,6 @@ window.PL_EN = {
 "Centrer en Y sur le plateau": "Center on plate (Y)",
 "Aligner à l'arrière du plateau": "Align to plate back",
 "Traitement": "Process",
+"Temps": "Time",
+"Utilisation": "Usage",
 };
