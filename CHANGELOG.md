@@ -36,6 +36,7 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 - Slicer : panneau Déplacer, **ligne « Plateau » d'Orca** : aligner la pièce à gauche, au centre ou à droite du plateau, et à l'avant, au centre ou à l'arrière (icônes d'Orca, marge de 2 mm).
 - Slicer : en-têtes du panneau latéral avec les icônes d'Orca (Imprimante, Filaments, Traitement). La section « Réglages » s'appelle maintenant **« Traitement »**, comme dans Orca (« Process » en anglais).
 - Slicer, Aperçu : la légende « Type de ligne » affiche, comme Orca, les colonnes **Temps, %, Utilisation (m et g)** pour chaque type de ligne. Les valeurs sont identiques à celles d'Orca.
+- Slicer, Aperçu : **vignettes des plateaux en haut à gauche**, comme Orca. Un clic affiche l'aperçu de ce plateau, ou le découpe s'il ne l'est pas encore (vignette grisée).
 - Séchage : « chauffe douce ». La température de la résistance de la Box est plafonnée à la consigne + 15 °C (70 °C au maximum). Le chauffage est coupé au-delà de ce plafond, puis relancé quand elle est redescendue de 8 °C. Auparavant, l'air soufflé sur les bobines dépassait 100 °C pour une consigne de 45 °C.
 
 ### Modifié

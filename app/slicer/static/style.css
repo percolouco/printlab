@@ -585,3 +585,11 @@ kbd.custom { border-color: var(--accent); color: var(--accent); }
 #legend-items .legend-head { cursor: default; font-weight: 600; }
 #legend-items .legend-head .v, #legend-items .legend-head span { color: var(--text); }
 #legend-items .legend-head:hover { background: none; }
+/* vignettes des plateaux dans l'Aperçu (Orca) */
+#plate-thumbs { position: absolute; left: 44px; top: 10px; z-index: 9; display: flex; flex-direction: column; gap: 8px; max-height: calc(100% - 150px); overflow-y: auto; }
+#plate-thumbs .pthumb { position: relative; width: 112px; height: 112px; padding: 4px; border: 2px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
+#plate-thumbs .pthumb.cur { border-color: var(--accent); }
+#plate-thumbs .pthumb.todo img { opacity: .45; filter: grayscale(.6); }
+#plate-thumbs .pthumb img { width: 100%; height: 100%; object-fit: contain; display: block; }
+#plate-thumbs .pthumb b { position: absolute; left: 7px; top: 4px; font-size: 13px; font-weight: 500; color: var(--text); }
+@media (max-width: 900px) { #plate-thumbs { display: none; } }

@@ -1167,10 +1167,11 @@ export class Plate {
   }
 
   // Miniatures PNG (base64 sans préfixe) pour l'écran de l'imprimante / Moonraker
-  thumbnails(sizes = [[32, 32], [300, 300]]) {
-    const mine = this.objectsOf(this.current);
+  thumbnails(sizes = [[32, 32], [300, 300]], pi = this.current) {
+    const mine = this.objectsOf(pi);
     if (!mine.length) return [];
-    const others = this.objects.filter((o) => o.plate !== this.current);
+    const others = this.objects.filter((o) => o.plate !== pi);
+    if (this._selBox) this._selBox.visible = false;   // réaffichée à l'image suivante
     others.forEach((o) => { o.group.visible = false; });
     const box = new THREE.Box3();
     mine.forEach((o) => box.union(this.worldBox(o)));

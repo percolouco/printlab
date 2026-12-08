@@ -2588,6 +2588,27 @@ async function sliceAll() {
 }
 
 // Affiche dans l'aperçu la découpe du plateau actif (ou l'état vide s'il n'est pas découpé).
+// Vignettes des plateaux en haut à gauche de l'Aperçu (Orca) : clic = aperçu de ce plateau ; grisée si pas encore découpé
+const thumbCache = new Map();
+function renderPlateThumbs() {
+  const el = $('plate-thumbs');
+  if (!el) return;
+  const list = Array.from({ length: plate.plateCount }, (_, i) => i).filter((i) => plate.objectsOf(i).length);
+  el.classList.toggle('hidden', !list.length);
+  el.innerHTML = list.map((i) => {
+    const key = i + ':' + plate.objectsOf(i).map((o) => o.id + '@' + o.extruder + '@' + o.group.matrixWorld.elements.map((v) => v.toFixed(2)).join(',')).join(';');
+    let url = thumbCache.get(key);
+    if (!url) { const t = plate.thumbnails([[120, 120]], i)[0]; url = t ? 'data:image/png;base64,' + t.data : ''; thumbCache.set(key, url); }
+    return `<button class="pthumb ${i === plate.current ? 'cur' : ''} ${S.jobs[i] ? '' : 'todo'}" data-i="${i}" title="${esc(plateLabel(i))}${S.jobs[i] ? '' : ' — pas encore découpé'}">
+      <b>${i + 1}</b>${url ? `<img src="${url}" alt="">` : ''}</button>`;
+  }).join('');
+  el.querySelectorAll('[data-i]').forEach((b) => b.onclick = () => {
+    const i = +b.dataset.i;
+    plate.setCurrent(i); renderPlates();
+    if (S.jobs[i]) showJob(); else slice(i);
+  });
+}
+
 function showJob() {
   const j = S.jobs[plate.current];
   S.job = j?.job || null; S.gcodeData = j?.gcodeData || null;
@@ -2595,12 +2616,14 @@ function showJob() {
     $('preview-empty').classList.remove('hidden');
     ['layer-slider-wrap', 'move-slider-wrap', 'legend', 'stats', 'ticks'].forEach((id) => $(id).classList.add('hidden'));
     preview.clear?.();
+    renderPlateThumbs();
     return;
   }
   preview.toolColours = S.filaments.map((f) => f.colour);
   preview.setGhost(plate.objectsOf(plate.current), plate.plateOrigin(plate.current));
   preview.load(S.gcodeData);
   setupPreviewUI();
+  renderPlateThumbs();
 }
 
 // ---------- changements par couche (curseur de l'aperçu) ----------
