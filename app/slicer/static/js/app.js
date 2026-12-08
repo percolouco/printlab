@@ -3343,7 +3343,7 @@ function bind() {
 }
 
 hydrateIcons();
-// barre d'outils : icônes d'OrcaSlicer (js/orca-icons.js, généré par tools/gen_orca_icons.py)
+// barre d'outils : icônes d'OrcaSlicer (js/orca-icons.js, généré par scripts/gen_orca_icons.py)
 document.querySelectorAll('i[data-orca]').forEach((el) => { const svg = ORCA_ICONS[el.dataset.orca]; if (svg) el.outerHTML = svg; });
 bind();
 initDevice();

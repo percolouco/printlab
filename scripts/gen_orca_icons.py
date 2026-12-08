@@ -2,7 +2,7 @@
 """Icônes de la barre d'outils du Slicer reprises d'OrcaSlicer (resources/images, AGPL-3.0 comme PrintLab).
 
 À lancer dans le conteneur (Orca installé dans /opt/orca) :
-    docker exec -w /app printlab /venv/bin/python tools/gen_orca_icons.py > app/slicer/static/js/orca-icons.js
+    docker cp scripts/gen_orca_icons.py printlab:/tmp/ && docker exec printlab /venv/bin/python /tmp/gen_orca_icons.py > app/slicer/static/js/orca-icons.js
 Les couleurs sont rendues dynamiques : trait principal -> currentColor (suit le thème), vert Orca -> accent PrintLab.
 """
 import json, re, sys
@@ -27,5 +27,5 @@ for n in NAMES:
     s = re.sub(r'fill="#b9c7ce"', 'fill="currentColor" fill-opacity=".25"', s, flags=re.I)
     s = s.replace('<svg ', '<svg class="orca-ico" aria-hidden="true" ', 1)
     out[n] = re.sub(r'\s+', ' ', s).strip()
-sys.stdout.write('// Généré par tools/gen_orca_icons.py depuis OrcaSlicer (resources/images, AGPL-3.0) : ne pas modifier à la main.\n'
+sys.stdout.write('// Généré par scripts/gen_orca_icons.py depuis OrcaSlicer (resources/images, AGPL-3.0) : ne pas modifier à la main.\n'
                  'export const ORCA_ICONS = ' + json.dumps(out, ensure_ascii=False, indent=0) + ';\n')
