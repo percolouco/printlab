@@ -8,6 +8,7 @@ import { Preview, parseGcode, typeLabel } from './preview.js';
 import { initDevice, setDeviceActive, lastStatus, onStatus } from './device.js';
 import { icon, hydrateIcons } from './icons.js';
 import { ORCA_ICONS } from './orca-icons.js';
+import { NavCube } from './navcube.js';
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
@@ -915,7 +916,10 @@ const plate = new Plate($('viewport'), {
 });
 plateReady = true;
 const preview = new Preview($('preview-viewport'));
-window.__plate = plate; window.__preview = preview;   // accès pour les tests automatiques (navigateur sans interface)
+window.__plate = plate; window.__preview = preview;
+// cubes de navigation d'Orca (bas gauche) dans Préparer et l'Aperçu
+new NavCube($('viewport-wrap'), plate.camera, plate.controls);
+new NavCube($('preview-wrap'), preview.camera, preview.controls);   // accès pour les tests automatiques (navigateur sans interface)
 
 // ---------- type de plateau ----------
 function fillBedTypes(mcfg) {
@@ -3461,6 +3465,7 @@ function initSidebarToggle() {
   matchMedia('(max-width: 900px)').addEventListener('change', () => toggleSidebar($('sidebar').classList.contains('collapsed')));
 }
 
+let prevTab = 'prepare';
 function showTab(name) {
   // le panneau latéral (imprimante, filaments, réglages) reste affiché dans l'Aperçu, comme dans Orca
   const narrow = matchMedia('(max-width: 900px)').matches;   // téléphone : panneau seulement dans Préparer
@@ -3473,6 +3478,15 @@ function showTab(name) {
   setDeviceActive(name === 'device');
   if (name === 'prepare') plate.resize();
   if (name === 'preview') preview.resize();
+  // comme Orca, Préparer et l'Aperçu partagent la caméra (le plateau courant est décalé dans la grille de Préparer)
+  if ((name === 'preview' && prevTab === 'prepare') || (name === 'prepare' && prevTab === 'preview')) {
+    const [ox, oy] = plate.plateOrigin(plate.current), off = new THREE.Vector3(ox, oy, 0);
+    const [from, to, sign] = name === 'preview' ? [plate, preview, -1] : [preview, plate, 1];
+    to.camera.position.copy(from.camera.position).addScaledVector(off, sign);
+    to.controls.target.copy(from.controls.target).addScaledVector(off, sign);
+    to.controls.update();
+  }
+  if (name === 'prepare' || name === 'preview') prevTab = name;
 }
 
 // ---------- liaisons ----------

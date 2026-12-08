@@ -28,6 +28,10 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 - Slicer : **infos de l'objet en bas à droite** (nom, taille, volume, triangles), comme Orca. Le panneau peut être réduit ou fermé.
 - Slicer : **repères sur chaque plateau** (Orca). Nom en haut à gauche (« Sans titre », clic pour renommer), colonne d'icônes à droite (supprimer, orienter, disposer, réglages du plateau) et grand numéro « 01 » posé sur le plateau, même avec un seul plateau.
 - Slicer : en mode « Objet », **la liste des objets passe dans le panneau latéral**, au-dessus des réglages de l'objet (mode Objects d'Orca). Le bouton Objet s'active dès qu'il y a une pièce et sélectionne la première si besoin.
+- Slicer : **icônes d'Orca devant chaque groupe de réglages** (Hauteur de couche, Couture, Précision…), d'après la table de `Tab.cpp` d'Orca. Les réglages sont en retrait sous leur groupe, comme dans Orca.
+- Slicer : **cube de navigation** en bas à gauche de Préparer et de l'Aperçu (Dessus, Face, Droite…), comme le navigateur 3D d'Orca. Il suit la caméra ; un clic sur une face oriente la vue.
+- Slicer : **équerres de sélection** blanches aux coins de la boîte englobante de la pièce sélectionnée (Orca).
+- Slicer : **Préparer et l'Aperçu partagent la caméra**, comme Orca. Passer d'un onglet à l'autre garde le même point de vue.
 - Séchage : « chauffe douce ». La température de la résistance de la Box est plafonnée à la consigne + 15 °C (70 °C au maximum). Le chauffage est coupé au-delà de ce plafond, puis relancé quand elle est redescendue de 8 °C. Auparavant, l'air soufflé sur les bobines dépassait 100 °C pour une consigne de 45 °C.
 
 ### Modifié

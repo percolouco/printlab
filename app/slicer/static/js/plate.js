@@ -255,7 +255,7 @@ export class Plate {
     this.resize();
     this.setBed(this.bed);
     this.view('iso');
-    const loop = () => { requestAnimationFrame(loop); this._syncClearance(); this.controls.update(); bedSeeThrough(this.bedGroup, this.camera); this.renderer.render(this.scene, this.camera); this.hooks.onFrame?.(); };
+    const loop = () => { requestAnimationFrame(loop); this._syncClearance(); this.controls.update(); bedSeeThrough(this.bedGroup, this.camera); this._syncSelBox(); this.renderer.render(this.scene, this.camera); this.hooks.onFrame?.(); };
     loop();
   }
 
@@ -289,6 +289,37 @@ export class Plate {
     const W = this.base.maxX - this.base.minX, D = this.base.maxY - this.base.minY;
     const cols = Math.ceil(Math.sqrt(count));
     return [(i % cols) * 1.2 * W, -Math.floor(i / cols) * 1.2 * D];
+  }
+
+  // Coins de la boîte englobante de la sélection (comme Orca : équerres blanches aux 8 coins)
+  _syncSelBox() {
+    const o = this.selected;
+    if (!this._selBox) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(8 * 3 * 2 * 3), 3));
+      this._selBox = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.95 }));
+      this._selBox.renderOrder = 999; this._selBox.frustumCulled = false;
+      this.scene.add(this._selBox);
+    }
+    const show = !!o && !this.paint?.active && !this.selectedTower;
+    this._selBox.visible = show;
+    if (!show) return;
+    // la boîte précise parcourt tous les sommets : on ne la recalcule que si l'objet a bougé
+    o.group.updateMatrixWorld(true);
+    const key = o.id + ':' + o.group.matrixWorld.elements.join(',') + ':' + o.parts.length;
+    if (key === this._selKey) return;
+    this._selKey = key;
+    const b = this.worldBox(o), mn = b.min, mx = b.max;
+    const L = [mx.x - mn.x, mx.y - mn.y, mx.z - mn.z].map((v) => Math.max(1.5, v * 0.18));
+    const a = this._selBox.geometry.attributes.position.array;
+    let k = 0;
+    for (const x of [mn.x, mx.x]) for (const y of [mn.y, mx.y]) for (const z of [mn.z, mx.z]) {
+      const sx = x === mn.x ? 1 : -1, sy = y === mn.y ? 1 : -1, sz = z === mn.z ? 1 : -1;
+      for (const [dx, dy, dz] of [[L[0] * sx, 0, 0], [0, L[1] * sy, 0], [0, 0, L[2] * sz]]) {
+        a[k++] = x; a[k++] = y; a[k++] = z; a[k++] = x + dx; a[k++] = y + dy; a[k++] = z + dz;
+      }
+    }
+    this._selBox.geometry.attributes.position.needsUpdate = true;
   }
 
   // point 3D -> pixels dans le canevas (pour les repères posés sur le plateau : nom, icônes, numéro)
@@ -434,7 +465,7 @@ export class Plate {
     const c = document.createElement('canvas'); c.width = 128; c.height = 64;
     const x = c.getContext('2d');
     x.font = 'bold 50px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = cur ? '#e08a57' : '#8a929b';
+    x.fillStyle = cur ? '#e8671f' : '#8a929b';
     x.fillText(String(i + 1).padStart(2, '0'), 64, 34);
     const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;   // couleur fidèle (sinon délavée)
     const m = new THREE.Mesh(new THREE.PlaneGeometry(60, 30), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, toneMapped: false }));

@@ -1,6 +1,7 @@
 // Éditeur de réglages générique, construit à partir du schéma extrait des sources d'Orca
 // (mêmes pages, groupes, libellés, info-bulles et listes de choix que l'application).
 import { esc } from './api.js';
+import { PARAM_ICONS, GROUP_ICON } from './orca-param-icons.js';
 
 let SCHEMA = null;
 // Les températures de plateau existent en 5 exemplaires (un par type de plateau) : sans le nom, on ne sait pas laquelle est laquelle.
@@ -93,7 +94,8 @@ export function renderSettings(opts) {
       any = true;
       const gEl = document.createElement('div');
       gEl.className = 'group';
-      gEl.innerHTML = `<div class="group-title">${esc(search ? `${page.title_fr} › ${g.title_fr || g.title}` : (g.title_fr || g.title))}</div>`;
+      const ico = PARAM_ICONS[GROUP_ICON[g.title]] || '';   // icône du groupe, comme dans Orca
+      gEl.innerHTML = `<div class="group-title">${ico}<span>${esc(search ? `${page.title_fr} › ${g.title_fr || g.title}` : (g.title_fr || g.title))}</span></div>`;
       for (const key of keys) gEl.appendChild(optionRow(key, opts));
       container.appendChild(gEl);
     }

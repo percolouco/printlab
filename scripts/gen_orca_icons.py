@@ -11,6 +11,11 @@ from pathlib import Path
 SRC = Path('/opt/orca/resources/images')
 NAMES = ['instance_add', 'instance_remove', 'mmu_segmentation', 'plate_arrange', 'plate_close', 'plate_name_edit', 'plate_orient', 'plate_settings', 'split_objects', 'split_parts', 'tab_3d_active', 'tab_monitor_active', 'tab_preview_active', 'toolbar_add_plate', 'toolbar_arrange', 'toolbar_assembly', 'toolbar_brimears', 'toolbar_cut', 'toolbar_flatten', 'toolbar_fuzzy_skin_paint', 'toolbar_measure', 'toolbar_meshboolean', 'toolbar_move', 'toolbar_open', 'toolbar_orient', 'toolbar_rotate', 'toolbar_scale', 'toolbar_seam', 'toolbar_support', 'toolbar_text', 'toolbar_texture_displacement', 'toolbar_variable_layer_height', 'topbar_redo', 'topbar_undo']
 MAIN = r'#(?:2b3436|262e30|949494|fff|ffffff|7c8282|b6b6b6|545454)\b'
+# Autre jeu d'icônes : noms en arguments, nom de l'export dans ORCA_EXPORT (ex. icônes des groupes de réglages)
+import os
+if len(sys.argv) > 1:
+    NAMES = sys.argv[1:]
+EXPORT = os.environ.get('ORCA_EXPORT', 'ORCA_ICONS')
 out = {}
 for n in NAMES:
     s = (SRC / f'{n}.svg').read_text()
@@ -25,4 +30,4 @@ for n in NAMES:
     s = s.replace('<svg ', '<svg class="orca-ico" aria-hidden="true" ', 1)
     out[n] = re.sub(r'\s+', ' ', s).strip()
 sys.stdout.write('// Généré par scripts/gen_orca_icons.py depuis OrcaSlicer (resources/images, AGPL-3.0) : ne pas modifier à la main.\n'
-                 'export const ORCA_ICONS = ' + json.dumps(out, ensure_ascii=False, indent=0) + ';\n')
+                 'export const ' + EXPORT + ' = ' + json.dumps(out, ensure_ascii=False, indent=0) + ';\n')

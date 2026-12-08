@@ -548,3 +548,13 @@ kbd.custom { border-color: var(--accent); color: var(--accent); }
 #objects-panel.in-side { position: static; width: auto; max-height: 260px; margin: 8px 0; border-radius: 6px; box-shadow: none; background: var(--card); }
 #objects-panel.in-side .panel-title { cursor: default; }
 #objects-panel.in-side .panel-title::after { content: ''; }
+/* titres de groupe de réglages avec l'icône d'Orca */
+.group-title { display: flex; align-items: center; gap: 6px; color: var(--text); font-size: 13px; font-weight: 600; }
+.group-title .orca-ico { width: 18px; height: 18px; flex: none; color: var(--text); }
+.group .opt { padding-left: 24px; }   /* réglages en retrait sous le titre du groupe, comme Orca */
+.group { margin-bottom: 6px; }
+/* cube de navigation (Orca) */
+.navcube { position: absolute; left: 10px; bottom: 6px; z-index: 6; width: 112px; height: 112px; }
+.navcube canvas { display: block; }
+#objects-panel:not(.in-side) { bottom: 128px; }
+@media (max-width: 900px) { .navcube { display: none; } #objects-panel:not(.in-side) { bottom: auto; } }
