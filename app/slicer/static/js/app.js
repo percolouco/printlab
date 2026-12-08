@@ -7,6 +7,7 @@ import { lang, setLang, startTranslation } from './i18n.js';
 import { Preview, parseGcode, typeLabel } from './preview.js';
 import { initDevice, setDeviceActive, lastStatus, onStatus } from './device.js';
 import { icon, hydrateIcons } from './icons.js';
+import { ORCA_ICONS } from './orca-icons.js';
 import * as THREE from 'three';
 
 const $ = (id) => document.getElementById(id);
@@ -2941,6 +2942,7 @@ const KEYS = [
   ['Outils', [['M', 'Déplacer'], ['R', 'Pivoter'], ['S', 'Mettre à l\'échelle'], ['F', 'Poser sur une face'], ['C', 'Couper'], ['T', 'Texte'], ['U', 'Mesurer'], ['E', 'Oreilles de bordure'], ['B', 'Booléen'], ['Y', 'Assemblage'], ['D', 'Texture en relief'],
     ['L', 'Peindre les supports'], ['P', 'Peindre la couture'], ['N', 'Peindre les couleurs'], ['H', 'Peindre le fuzzy skin']]],
   ['Peinture', [['S / F', 'Pinceau / remplissage'], ['Ctrl+molette', 'Rayon du pinceau'], ['Maj+clic', 'Effacer'], ['Échap', 'Quitter la peinture']]],
+  ['Souris (comme Orca)', [['Glisser un objet (clic gauche)', 'Le déplacer sur le plateau'], ['Glisser dans le vide (clic gauche)', 'Tourner la vue'], ['Clic droit ou bouton du milieu + glisser', 'Déplacer la vue'], ['Molette', 'Zoom']]],
   ['Vue', [['Ctrl+0', 'Vue par défaut'], ['Ctrl+1 … Ctrl+6', 'Dessus, dessous, face, arrière, gauche, droite'], ['Ctrl+7', 'Plateau courant'], ['I / O', 'Zoom avant / arrière'],
     ['Tab', 'Passer de Préparer à Aperçu'], ['Maj+Tab', 'Replier / déplier le panneau latéral'], ['Ctrl+F', 'Chercher un réglage'], ['?', 'Cette liste']]],
   ['Aperçu', [['↑ / ↓', 'Couche suivante / précédente (Maj+Ctrl : ×5)'], ['← / →', 'Mouvement précédent / suivant (Maj+Ctrl : ×5)'], ['Début / Fin', 'Premier / dernier mouvement'],
@@ -3341,6 +3343,8 @@ function bind() {
 }
 
 hydrateIcons();
+// barre d'outils : icônes d'OrcaSlicer (js/orca-icons.js, généré par tools/gen_orca_icons.py)
+document.querySelectorAll('i[data-orca]').forEach((el) => { const svg = ORCA_ICONS[el.dataset.orca]; if (svg) el.outerHTML = svg; });
 bind();
 initDevice();
 boot();

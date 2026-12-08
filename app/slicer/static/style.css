@@ -121,6 +121,10 @@ main { height: calc(100% - 46px - 52px); }
 .tool:hover { background: var(--panel2); }
 .tool.active { background: var(--accent); }
 .tool.active span { color: var(--on-pri); }
+/* icônes Orca (trait = couleur du texte, détails = accent) : bouton actif surligné sans masquer l'accent */
+.tool .orca-ico { width: 28px; height: 28px; display: block; }
+.tool:has(.orca-ico) { height: 36px; min-width: 36px; padding: 2px 3px; }
+.tool.active:has(.orca-ico) { background: color-mix(in srgb, var(--accent) 22%, transparent); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
 #drop-hint { position: absolute; inset: 20px; border: 2px dashed var(--accent); border-radius: 16px; display: none; place-items: center;
   font-size: 18px; color: var(--accent2); background: color-mix(in srgb, var(--accent) 8%, transparent); pointer-events: none; z-index: 20; }

@@ -128,6 +128,7 @@ export class Plate {
     this.controls.enableDamping = true;
     this.controls.dampingFactor = 0.15;
     this.controls.screenSpacePanning = true;
+    this.controls.mouseButtons = { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN }; // comme Orca : molette = zoom, bouton du milieu = déplacer la vue
 
     this.gizmo = new TransformControls(this.camera, r.domElement);
     this.gizmo.setSize(0.9);
@@ -155,6 +156,49 @@ export class Plate {
     this.raycaster.firstHitOnly = true;
     let down = null;
     let painting = false;
+    // Comme Orca : glisser un objet au clic gauche le déplace sur le plateau (plan horizontal), sans passer par les flèches ;
+    // glisser dans le vide fait tourner la vue. Le gizmo (flèches / anneaux) garde la priorité quand la souris est dessus.
+    let drag = null;
+    const ndc = (e) => { const rc = r.domElement.getBoundingClientRect(); return new THREE.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1); };
+    r.domElement.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || this.paint?.active || this.picking || this.brim || this.measuring || this.layFlat) return;
+      if (this.gizmo.axis || this.gizmo.dragging) return;
+      this.raycaster.setFromCamera(ndc(e), this.camera);
+      const meshes = this.objects.flatMap((o) => [o.mesh, ...o.parts.filter((pt) => pt.subtype === 'normal_part').map((pt) => pt.mesh)]);
+      const hit = this.raycaster.intersectObjects(meshes, false)[0];
+      if (!hit) return;
+      const obj = hit.object.parent.userData.obj;
+      if (!obj) return;
+      const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), -hit.point.z);
+      drag = { obj, plane, start: hit.point.clone(), pos: obj.group.position.clone(), id: e.pointerId, moved: false };
+      this.controls.enabled = false;
+    }, true);
+    r.domElement.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      this.raycaster.setFromCamera(ndc(e), this.camera);
+      const pt = this.raycaster.ray.intersectPlane(drag.plane, new THREE.Vector3());
+      if (!pt) return;
+      if (!drag.moved) {
+        if (pt.distanceTo(drag.start) < 0.5) return;
+        drag.moved = true;
+        r.domElement.setPointerCapture(e.pointerId);
+        if (this.selected !== drag.obj) this.select(drag.obj);
+        r.domElement.style.cursor = 'move';
+      }
+      drag.obj.group.position.set(drag.pos.x + pt.x - drag.start.x, drag.pos.y + pt.y - drag.start.y, drag.pos.z);
+      drag.obj.group.updateMatrixWorld(true);
+      this._updateOutside(drag.obj);
+      this.hooks.onTransform?.(drag.obj);
+    });
+    const endDrag = (e) => {
+      if (!drag || (e && e.pointerId !== drag.id)) return;
+      const d = drag; drag = null;
+      this.controls.enabled = true;
+      r.domElement.style.cursor = '';
+      if (d.moved) this._afterTransform(d.obj);
+    };
+    r.domElement.addEventListener('pointerup', endDrag);
+    r.domElement.addEventListener('pointercancel', endDrag);
     r.domElement.addEventListener('pointerdown', (e) => {
       down = [e.clientX, e.clientY];
       if (this.paint?.active && e.button === 0 && this.selected) {
@@ -763,7 +807,7 @@ export class Plate {
   setPaint(p) {
     this.paint = p;
     // en peinture : clic gauche = peindre ; rotation de la vue au clic droit, déplacement au clic milieu
-    this.controls.mouseButtons = p?.active ? { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN };
+    this.controls.mouseButtons = p?.active ? { LEFT: null, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE } : { LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.PAN };
     if (p?.active) this.gizmo.detach(); else if (this.selected) this.gizmo.attach(this.selected.group);
     this.refreshPaint();
     if (this.brushCursor) this.brushCursor.visible = false;
