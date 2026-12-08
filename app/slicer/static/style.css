@@ -430,3 +430,15 @@ kbd.custom { border-color: var(--accent); color: var(--accent); }
 .btn { border-radius: 5px; background: var(--card); }
 .btn.primary { font-weight: 500; }
 .btn.small { font: 500 11px/1.6 var(--f-mono); letter-spacing: .04em; text-transform: uppercase; border-radius: 4px; }
+
+/* ---------- barre façon Orca : outils du haut + menu clic droit sur un objet ---------- */
+#top-tools { display: flex; align-items: center; gap: 1px; }
+#top-tools .tool { height: 32px; min-width: 32px; }
+#top-tools .tool .orca-ico { width: 22px; height: 22px; }
+.ctx-menu { position: absolute; z-index: 30; min-width: 230px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 4px; box-shadow: 0 8px 24px rgba(0, 0, 0, .25); }
+.ctx-menu.hidden { display: none; }
+.ctx-menu button { display: block; width: 100%; text-align: left; background: none; border: 0; padding: 7px 10px; border-radius: 6px; cursor: pointer; color: var(--text); font: inherit; font-size: 13px; }
+.ctx-menu button:hover { background: var(--panel2); }
+.ctx-menu button[disabled] { opacity: .4; pointer-events: none; }
+@media (max-width: 900px) { #top-tools .tool:not(#t-undo):not(#t-redo) { display: none; } }

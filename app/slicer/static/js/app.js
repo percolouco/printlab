@@ -1542,14 +1542,21 @@ async function simplifyModal() {
   };
 }
 
-async function splitAction() {
+async function splitAction(kind) {
   const o = plate.selected;
   if (!o) { toast('Sélectionne d\'abord un objet'); return; }
+  if (kind === 'objects' || kind === 'parts') { // boutons de la barre (comme Orca) : pas de fenêtre de choix
+    const fake = document.createElement('div'); fake.innerHTML = `<button data-k="${kind}"></button>`;
+    return splitRun(o, fake.firstChild, { close() {} });
+  }
   const wrap = document.createElement('div');
   wrap.innerHTML = `<p class="muted small">Sépare « ${esc(o.name)} » selon ses parties non reliées entre elles, comme « Séparer » d'Orca.</p>
     <div class="row gap"><button class="btn" data-k="objects">En objets</button><button class="btn" data-k="parts">En pièces (un seul objet)</button></div>`;
   const md = modal('Séparer', wrap);
-  wrap.querySelectorAll('[data-k]').forEach((b) => b.onclick = async () => {
+  wrap.querySelectorAll('[data-k]').forEach((b) => b.onclick = () => splitRun(o, b, md));
+}
+async function splitRun(o, b, md) {
+  {
     md.close(); busy('Séparation…');
     try {
       // objet à plusieurs pièces → « En objets » : chaque pièce devient un objet (comme Orca)
@@ -1591,7 +1598,32 @@ async function splitAction() {
       toast(`${meta.objects.length} ${b.dataset.k === 'objects' ? 'objets' : 'pièces'} créé(e)s`);
     } catch (e) { toast(e.message, 'err', 6000); }
     busy(false);
-  });
+  }
+}
+
+// « Retirer une instance » d'Orca : supprime le dernier clone de l'objet sélectionné
+function removeInstance() {
+  const o = plate.selected; if (!o) { toast('Sélectionne d\'abord un objet'); return; }
+  const twin = [...plate.objects].reverse().find((x) => x !== o && x.model_id === o.model_id && x.index === o.index);
+  if (twin) { plate.remove(twin); renderObjectList(); saveLocal(); } else toast('Pas d\'autre instance de cet objet');
+}
+
+// Menu clic droit sur un objet (comme Orca) : les outils qui ne sont pas dans la barre d'Orca
+function initObjectMenu() {
+  const menu = $('obj-ctx'); if (!menu) return;
+  const close = () => menu.classList.add('hidden');
+  plate.hooks.onContextMenu = (obj, x, y) => {
+    if (!obj) { close(); return; }
+    if (plate.selected !== obj) plate.select(obj);
+    const wrap = $('viewport-wrap').getBoundingClientRect();
+    menu.classList.remove('hidden');
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = Math.min(x - wrap.left, wrap.width - w - 6) + 'px';
+    menu.style.top = Math.min(y - wrap.top, wrap.height - h - 6) + 'px';
+  };
+  menu.addEventListener('click', (e) => { if (e.target.closest('button')) close(); });
+  document.addEventListener('pointerdown', (e) => { if (!menu.contains(e.target)) close(); }, true);
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); });
 }
 
 async function mergeAction() {
@@ -1788,6 +1820,9 @@ async function svgModal() {
 
 // ---------- peinture (outils de peinture d'Orca) ----------
 const PAINT = { active: false, mode: 'supports', state: 1, tool: 'brush', radius: 2, angle: 30, overhang: 30 };
+function paintButtons() {
+  for (const [id, mode] of [['t-paint-supports', 'supports'], ['t-paint-seam', 'seam'], ['t-paint-fuzzy', 'fuzzy'], ['t-paint-color', 'color']]) $(id)?.classList.toggle('active', PAINT.active && PAINT.mode === mode);
+}
 const PAINT_MODES = { supports: 'Supports', seam: 'Couture', color: 'Couleurs', fuzzy: 'Fuzzy skin' };
 const PAINT_STATES = { supports: [[1, 'Forcer', '#3fb950'], [2, 'Bloquer', '#e5534b']], seam: [[1, 'Forcer', '#3fb950'], [2, 'Bloquer', '#e5534b']], fuzzy: [[1, 'Fuzzy skin', '#d29922']] };
 
@@ -1795,6 +1830,7 @@ function paintToggle(on = !PAINT.active) {
   if (on && !plate.selected) { toast('Sélectionne d\'abord l\'objet à peindre'); return; }
   PAINT.active = on;
   $('t-paint').classList.toggle('active', on);
+  paintButtons();
   $('paint-panel').classList.toggle('hidden', !on);
   $('object-panel').classList.toggle('hidden', on || !plate.selected);
   plate.setPaint({ ...PAINT });
@@ -1815,7 +1851,7 @@ function renderPaintPanel() {
     <p class="muted small">Clic gauche : peindre · Maj + clic : effacer · clic droit : tourner la vue · molette : zoom</p>
     <div class="row gap"><button class="btn small" data-clear>Tout effacer (${esc(PAINT_MODES[PAINT.mode])})</button></div>`;
   el.querySelector('[data-close]').onclick = () => paintToggle(false);
-  el.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { PAINT.mode = b.dataset.mode; PAINT.state = PAINT.mode === 'color' ? 1 : 1; plate.setPaint({ ...PAINT }); renderPaintPanel(); });
+  el.querySelectorAll('[data-mode]').forEach((b) => b.onclick = () => { PAINT.mode = b.dataset.mode; PAINT.state = PAINT.mode === 'color' ? 1 : 1; plate.setPaint({ ...PAINT }); renderPaintPanel(); paintButtons(); });
   el.querySelectorAll('[data-state]').forEach((b) => b.onclick = () => { PAINT.state = +b.dataset.state; plate.setPaint({ ...PAINT }); renderPaintPanel(); });
   el.querySelectorAll('[data-tool]').forEach((b) => b.onclick = () => { PAINT.tool = b.dataset.tool; plate.setPaint({ ...PAINT }); renderPaintPanel(); });
   el.querySelectorAll('[data-k]').forEach((i) => i.oninput = () => { PAINT[i.dataset.k] = +i.value; if (i.nextElementSibling?.tagName === 'B') i.nextElementSibling.textContent = i.value + (i.dataset.k === 'radius' ? ' mm' : '°'); plate.paint = { ...PAINT }; });
@@ -3099,11 +3135,7 @@ function onKey(e) {
   }
   if (k === 'Delete' || k === 'Backspace') return go(removeSelection);
   if (k === '+' || k === '=') return go(() => $('t-dup').click());
-  if (k === '-') return go(() => {
-    const o = plate.selected; if (!o) return;
-    const twin = [...plate.objects].reverse().find((x) => x !== o && x.model_id === o.model_id && x.index === o.index);
-    if (twin) { plate.remove(twin); saveLocal(); }
-  });
+  if (k === '-') return go(removeInstance);
   if (/^[1-9]$/.test(k)) return go(() => {
     const n = +k; if (n > S.filaments.length) { toast(`Pas de filament n° ${n}`); return; }
     for (const o of selection()) o.extruder = n;
@@ -3271,6 +3303,16 @@ function bind() {
     busy(false);
   };
   $('t-merge').onclick = mergeAction;
+  // barre façon Orca : plateau, instances, séparer, hauteur variable, un bouton par peinture
+  $('t-addplate').onclick = () => $('plate-add')?.click();
+  $('t-undup').onclick = removeInstance;
+  $('t-split-obj').onclick = () => splitAction('objects');
+  $('t-split-parts').onclick = () => splitAction('parts');
+  $('t-varlayer').onclick = () => { if (!plate.selected) { toast('Sélectionne d\'abord un objet'); return; } layerModal(); };
+  for (const [id, mode] of [['t-paint-supports', 'supports'], ['t-paint-seam', 'seam'], ['t-paint-fuzzy', 'fuzzy'], ['t-paint-color', 'color']]) {
+    $(id).onclick = () => { if (PAINT.active && PAINT.mode === mode) { paintToggle(false); return; } PAINT.mode = mode; if (PAINT.active) { plate.setPaint({ ...PAINT }); renderPaintPanel(); paintButtons(); } else paintToggle(true); };
+  }
+  initObjectMenu();
   document.querySelectorAll('.tool.mode').forEach((b) => b.onclick = () => {
     document.querySelectorAll('.tool.mode').forEach((x) => x.classList.toggle('active', x === b));
     plate.setMode(b.dataset.mode);

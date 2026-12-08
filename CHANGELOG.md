@@ -18,6 +18,8 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 - Slicer : **plateau translucide vu de dessous** (Préparer et Aperçu), comme dans OrcaSlicer, pour voir la face inférieure des pièces. Il redevient opaque dès que la caméra repasse au-dessus.
 - Slicer : **barre d'outils avec les icônes d'OrcaSlicer** (reprises de `resources/images` d'Orca, AGPL-3.0, couleurs adaptées au thème et à l'accent PrintLab ; `scripts/gen_orca_icons.py`), boutons rangés dans l'ordre d'Orca.
 - Slicer : **souris comme dans Orca** : glisser un objet au clic gauche le déplace directement sur le plateau, glisser dans le vide fait tourner la vue, le bouton du milieu déplace la vue (comme le clic droit), la molette zoome. Rappel dans la fenêtre des raccourcis.
+- Slicer : **barre d'outils identique à celle d'Orca** (même ordre, mêmes outils) : ajouter un plateau, ajouter / retirer une instance, séparer en objets, séparer en pièces, hauteur de couche variable, un bouton par peinture (supports, couture, fuzzy skin, couleurs). Les outils absents de la barre d'Orca passent dans un **menu clic droit sur l'objet** (supprimer, centrer, modificateur, SVG, simplifier, aligner, plages de hauteur, assembler). Annuler / rétablir, vues, raccourcis et aide sont en haut à droite, à côté de « Projet ».
+- Slicer : en mode Déplacer, **la pièce reste posée sur le plateau** (plus de flèche verticale ni de poignée libre).
 - Séchage : « chauffe douce ». La température de la résistance de la Box est plafonnée à la consigne + 15 °C (70 °C au maximum). Le chauffage est coupé au-delà de ce plafond, puis relancé quand elle est redescendue de 8 °C. Auparavant, l'air soufflé sur les bobines dépassait 100 °C pour une consigne de 45 °C.
 
 ### Modifié

@@ -9,11 +9,7 @@ import json, re, sys
 from pathlib import Path
 
 SRC = Path('/opt/orca/resources/images')
-NAMES = ['toolbar_open', 'topbar_undo', 'topbar_redo', 'toolbar_arrange', 'toolbar_move',
-         'toolbar_rotate', 'toolbar_scale', 'toolbar_flatten', 'toolbar_modifier', 'toolbar_orient', 'toolbar_text',
-         'mmu_segmentation', 'toolbar_cut', 'split_objects', 'toolbar_measure', 'toolbar_meshboolean',
-         'toolbar_texture_displacement', 'toolbar_assembly', 'align_x_center', 'toolbar_brimears',
-         'toolbar_variable_layer_height', 'toolbar_assemble', 'toolbar_add_plate']
+NAMES = ['instance_add', 'instance_remove', 'mmu_segmentation', 'split_objects', 'split_parts', 'toolbar_add_plate', 'toolbar_arrange', 'toolbar_assembly', 'toolbar_brimears', 'toolbar_cut', 'toolbar_flatten', 'toolbar_fuzzy_skin_paint', 'toolbar_measure', 'toolbar_meshboolean', 'toolbar_move', 'toolbar_open', 'toolbar_orient', 'toolbar_rotate', 'toolbar_scale', 'toolbar_seam', 'toolbar_support', 'toolbar_text', 'toolbar_texture_displacement', 'toolbar_variable_layer_height', 'topbar_redo', 'topbar_undo']
 MAIN = r'#(?:2b3436|262e30|949494|fff|ffffff|7c8282|b6b6b6)\b'
 out = {}
 for n in NAMES:

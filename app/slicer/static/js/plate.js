@@ -132,12 +132,20 @@ export class Plate {
 
     this.gizmo = new TransformControls(this.camera, r.domElement);
     this.gizmo.setSize(0.9);
+    this.gizmo.showZ = false; // mode initial = Déplacer
     this.gizmo.addEventListener('dragging-changed', (e) => {
       this.controls.enabled = !e.value;
       if (!e.value && this.selectedTower) { this._towerMoved(this.selectedTower); return; }
       if (!e.value) this._afterTransform(this.selected);
     });
-    this.gizmo.addEventListener('objectChange', () => this.hooks.onTransform?.(this.selected));
+    this.gizmo.addEventListener('objectChange', () => {
+      // Déplacer (comme Orca) : l'objet reste posé sur le plateau pendant le glisser
+      if (this.mode === 'translate' && this.selected && !this.selectedTower) {
+        const b = this.worldBox(this.selected);
+        if (Math.abs(b.min.z) > 1e-4) { this.selected.group.position.z -= b.min.z; this.selected.group.updateMatrixWorld(true); }
+      }
+      this.hooks.onTransform?.(this.selected);
+    });
     this.scene.add(this.gizmo);
 
     this.bedGroup = new THREE.Group();
@@ -198,6 +206,19 @@ export class Plate {
       if (d.moved) this._afterTransform(d.obj);
     };
     r.domElement.addEventListener('pointerup', endDrag);
+    // clic droit sans glisser sur un objet : menu contextuel (comme Orca) ; glisser au clic droit = déplacer la vue
+    let rdown = null;
+    r.domElement.addEventListener('pointerdown', (e) => { if (e.button === 2) rdown = [e.clientX, e.clientY]; });
+    r.domElement.addEventListener('contextmenu', (e) => e.preventDefault());
+    r.domElement.addEventListener('pointerup', (e) => {
+      if (e.button !== 2 || !rdown) return;
+      const still = Math.hypot(e.clientX - rdown[0], e.clientY - rdown[1]) <= 4; rdown = null;
+      if (!still || this.paint?.active) return;
+      this.raycaster.setFromCamera(ndc(e), this.camera);
+      const meshes = this.objects.flatMap((o) => [o.mesh, ...o.parts.filter((pt) => pt.subtype === 'normal_part').map((pt) => pt.mesh)]);
+      const hit = this.raycaster.intersectObjects(meshes, false)[0];
+      this.hooks.onContextMenu?.(hit ? hit.object.parent.userData.obj : null, e.clientX, e.clientY);
+    });
     r.domElement.addEventListener('pointercancel', endDrag);
     r.domElement.addEventListener('pointerdown', (e) => {
       down = [e.clientX, e.clientY];
@@ -532,6 +553,7 @@ export class Plate {
   setMode(mode) {
     this.mode = mode;
     this.gizmo.setMode(mode);
+    this.gizmo.showZ = mode !== 'translate'; // pas de flèche verticale ni de poignée libre : la pièce ne quitte pas le plateau
     this.gizmo.setSpace(mode === 'scale' ? 'local' : 'world');
   }
 
@@ -1058,7 +1080,7 @@ export class Plate {
     if (!this.selectedTower) return;
     this.selectedTower.mesh.material.color.set(0x9aa4ae);
     this.selectedTower = null;
-    this.gizmo.showZ = true;
+    this.gizmo.showZ = this.mode !== 'translate';
     this.gizmo.detach();
     this.hooks.onTowerSelect?.(null);
   }

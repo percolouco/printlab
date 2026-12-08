@@ -33,6 +33,13 @@
     <button data-tab="device">Imprimante <span id="dev-badge" class="badge"></span></button>
   </nav>
   <div class="top-right">
+    <div id="top-tools">
+      <button class="tool" id="t-undo" title="Annuler (Ctrl+Z)" disabled><i data-orca="topbar_undo"></i><span>Annuler</span></button>
+      <button class="tool" id="t-redo" title="Rétablir (Ctrl+Y)" disabled><i data-orca="topbar_redo"></i><span>Rétablir</span></button>
+      <button class="tool" id="t-view" title="Changer de vue (Ctrl+0 défaut, Ctrl+1 dessus, Ctrl+2 dessous, Ctrl+3 face, Ctrl+4 arrière, Ctrl+5 gauche, Ctrl+6 droite)"><i data-icon="eye"></i><span>Vue</span></button>
+      <button class="tool" id="t-keys" title="Raccourcis clavier (?)">⌨<span>Raccourcis</span></button>
+      <button class="tool" id="t-tour" title="Visite guidée du Slicer">?<span>Aide</span></button>
+    </div>
     <div class="menu" id="project-menu">
       <button class="btn ghost" id="btn-project">Projet ▾</button>
       <div class="menu-list">
@@ -114,12 +121,14 @@
       <button id="sidebar-toggle" type="button" title="Masquer le panneau latéral (Maj+Tab)" aria-label="Masquer le panneau latéral" aria-expanded="true">‹</button>
       <div id="toolbar">
         <button class="tool" id="t-add" title="Ajouter des modèles (Ctrl+I)"><i data-orca="toolbar_open"></i><span>Ajouter</span></button>
+        <button class="tool" id="t-addplate" title="Ajouter un plateau"><i data-orca="toolbar_add_plate"></i><span>Plateau</span></button>
         <button class="tool" id="t-orient" title="Orientation automatique (Q), algorithme d'Orca : objet sélectionné, ou tout le plateau (Maj+Q)"><i data-orca="toolbar_orient"></i><span>Orienter</span></button>
         <button class="tool" id="t-arrange" title="Disposer automatiquement (A) — options : clic droit"><i data-orca="toolbar_arrange"></i><span>Disposer</span></button>
-        <button class="tool" id="t-center" title="Centrer sur le plateau">⊕<span>Centrer</span></button>
-        <button class="tool" id="t-split" title="Séparer l'objet en objets ou en pièces (parties non reliées)"><i data-orca="split_objects"></i><span>Séparer</span></button>
-        <button class="tool" id="t-merge" title="Assembler les objets sélectionnés (Ctrl+clic dans la liste) en un objet à plusieurs pièces"><i data-orca="toolbar_assemble"></i><span>Assembler</span></button>
-        <button class="tool" id="t-ranges" title="Modificateur par plage de hauteur : réglages différents entre deux hauteurs de l'objet"><i data-orca="toolbar_variable_layer_height"></i><span>Plages</span></button>
+        <button class="tool" id="t-dup" title="Ajouter une instance (+)"><i data-orca="instance_add"></i><span>Dupliquer</span></button>
+        <button class="tool" id="t-undup" title="Retirer une instance (−)"><i data-orca="instance_remove"></i><span>Instance −</span></button>
+        <button class="tool" id="t-split-obj" title="Séparer en objets"><i data-orca="split_objects"></i><span>En objets</span></button>
+        <button class="tool" id="t-split-parts" title="Séparer en pièces"><i data-orca="split_parts"></i><span>En pièces</span></button>
+        <button class="tool" id="t-varlayer" title="Hauteur de couche variable"><i data-orca="toolbar_variable_layer_height"></i><span>Couche variable</span></button>
         <span class="sep"></span>
         <button class="tool mode active" data-mode="translate" title="Déplacer (M)"><i data-orca="toolbar_move"></i><span>Déplacer</span></button>
         <button class="tool mode" data-mode="rotate" title="Pivoter (R)"><i data-orca="toolbar_rotate"></i><span>Pivoter</span></button>
@@ -127,25 +136,15 @@
         <button class="tool" id="t-layflat" title="Poser sur une face (F) : cliquer ensuite la face à poser sur le plateau"><i data-orca="toolbar_flatten"></i><span>Face au sol</span></button>
         <button class="tool" id="t-cut" title="Couper l'objet par un plan (avec connecteurs), comme l'outil Coupe d'Orca (C)"><i data-orca="toolbar_cut"></i><span>Couper</span></button>
         <button class="tool" id="t-bool" title="Booléen (B) : union, différence ou intersection entre deux pièces d'un même objet"><i data-orca="toolbar_meshboolean"></i><span>Booléen</span></button>
-        <button class="tool" id="t-paint" title="Peindre (comme Orca) : supports L, couture P, couleurs N, fuzzy skin H"><i data-orca="mmu_segmentation"></i><span>Peindre</span></button>
+        <button class="tool" id="t-paint-supports" title="Peindre les supports (L)"><i data-orca="toolbar_support"></i><span>Supports</span></button>
+        <button class="tool" id="t-paint-seam" title="Peindre la couture (P)"><i data-orca="toolbar_seam"></i><span>Couture</span></button>
+        <button class="tool" id="t-paint-fuzzy" title="Peindre le fuzzy skin (H)"><i data-orca="toolbar_fuzzy_skin_paint"></i><span>Fuzzy skin</span></button>
+        <button class="tool" id="t-paint-color" title="Peindre les couleurs (N)"><i data-orca="mmu_segmentation"></i><span>Couleurs</span></button>
+        <button class="tool" id="t-texture" title="Texture en relief (D) : cuir, moletage, hexagones… appliqués à la surface de l'objet"><i data-orca="toolbar_texture_displacement"></i><span>Texture</span></button>
         <button class="tool" id="t-text" title="Texte 3D en relief, en creux ou en modificateur, posé sur une face (T)"><i data-orca="toolbar_text"></i><span>Texte</span></button>
-        <button class="tool" id="t-svg" title="Forme SVG en relief, en creux ou en modificateur, posée sur une face">✎<span>SVG</span></button>
         <button class="tool" id="t-measure" title="Mesurer (U) : clique deux points sur les objets"><i data-orca="toolbar_measure"></i><span>Mesure</span></button>
         <button class="tool" id="t-assembly" title="Assemblage (Y) : plaquer une face d'une pièce contre la face d'une autre"><i data-orca="toolbar_assembly"></i><span>Assemblage</span></button>
         <button class="tool" id="t-brim" title="Oreilles de bordure (E) : petites pastilles de bordure aux coins de la première couche"><i data-orca="toolbar_brimears"></i><span>Oreilles</span></button>
-        <button class="tool" id="t-texture" title="Texture en relief (D) : cuir, moletage, hexagones… appliqués à la surface de l'objet"><i data-orca="toolbar_texture_displacement"></i><span>Texture</span></button>
-        <button class="tool" id="t-modifier" title="Ajouter un modificateur ou un bloqueur de support"><i data-orca="toolbar_modifier"></i><span>Modif.</span></button>
-        <button class="tool" id="t-align" title="Aligner / répartir les objets sélectionnés (Ctrl+clic), ou un objet par rapport au plateau"><i data-orca="align_x_center"></i><span>Aligner</span></button>
-        <button class="tool" id="t-simplify" title="Simplifier : réduire le nombre de triangles (gros modèles)">◇<span>Simplifier</span></button>
-        <span class="sep"></span>
-        <button class="tool" id="t-del" title="Supprimer la sélection (Suppr) — tout supprimer : Ctrl+D"><i data-icon="trash"></i><span>Suppr.</span></button>
-        <button class="tool" id="t-dup" title="Cloner (Ctrl+K ou +)"><i data-icon="copy"></i><span>Dupliquer</span></button>
-        <button class="tool" id="t-undo" title="Annuler (Ctrl+Z)" disabled><i data-orca="topbar_undo"></i><span>Annuler</span></button>
-        <button class="tool" id="t-redo" title="Rétablir (Ctrl+Y)" disabled><i data-orca="topbar_redo"></i><span>Rétablir</span></button>
-        <span class="sep"></span>
-        <button class="tool" id="t-view" title="Changer de vue (Ctrl+0 défaut, Ctrl+1 dessus, Ctrl+2 dessous, Ctrl+3 face, Ctrl+4 arrière, Ctrl+5 gauche, Ctrl+6 droite)"><i data-icon="eye"></i><span>Vue</span></button>
-        <button class="tool" id="t-keys" title="Raccourcis clavier (?)">⌨<span>Raccourcis</span></button>
-        <button class="tool" id="t-tour" title="Visite guidée du Slicer">?<span>Aide</span></button>
       </div>
       <div id="viewport"></div>
       <div id="drop-hint">Dépose tes fichiers STL, 3MF, OBJ ou STEP ici</div>
@@ -173,6 +172,18 @@
         <label class="check hidden" id="obj-plate-row">Plateau <select id="obj-plate" style="margin-left:6px"></select></label>
       </div>
 
+      <div id="obj-ctx" class="ctx-menu hidden" role="menu">
+        <button id="t-del" role="menuitem">Supprimer</button>
+        <button id="t-center" role="menuitem">Centrer sur le plateau</button>
+        <button id="t-split" role="menuitem">Séparer…</button>
+        <button id="t-modifier" role="menuitem">Ajouter un modificateur / bloqueur…</button>
+        <button id="t-svg" role="menuitem">Ajouter une forme SVG…</button>
+        <button id="t-simplify" role="menuitem">Simplifier…</button>
+        <button id="t-align" role="menuitem">Aligner / répartir…</button>
+        <button id="t-ranges" role="menuitem">Plages de hauteur…</button>
+        <button id="t-merge" role="menuitem">Assembler la sélection</button>
+        <button id="t-paint" role="menuitem">Peinture…</button>
+      </div>
       <div id="paint-panel" class="floating hidden"></div>
       <div id="brim-panel" class="floating hidden"></div>
       <div id="objects-panel" class="floating">
