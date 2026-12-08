@@ -1342,6 +1342,16 @@ function bindObjectPanel() {
   });
   $('obj-close').onclick = (e) => { e.stopPropagation(); plate.select(null); };
   $('obj-done').onclick = () => setGizmoMode(null);
+  // aligner sur le plateau (ligne « Plate » du panneau Déplacer d'Orca)
+  document.querySelectorAll('[data-align]').forEach((b) => b.onclick = () => {
+    const o = plate.selected; if (!o) return;
+    const [ax, where] = b.dataset.align.split('-'), i = ax === 'x' ? 0 : 1, k = ax === 'x' ? 'x' : 'y';
+    const box = plate.worldBox(o), pb = plate.plateBox(Math.max(0, o.plate)), m = 2;
+    const lo = i ? pb.minY : pb.minX, hi = i ? pb.maxY : pb.maxX;
+    const d = where === 'min' ? lo + m - box.min[k] : where === 'max' ? hi - m - box.max[k] : (lo + hi) / 2 - (box.min[k] + box.max[k]) / 2;
+    const pos = [o.group.position.x, o.group.position.y]; pos[i] += d;
+    plate.applyTransform(o, { pos });
+  });
   // rotation relative (Orca) : tourne de l'angle saisi puis remet le champ à 0
   ['rel-x', 'rel-y', 'rel-z'].forEach((id, k) => $(id).onchange = () => {
     const d = num(id); $(id).value = 0;

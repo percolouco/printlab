@@ -79,6 +79,8 @@ const EN = {
   'Sans titre': 'Untitled', 'Renommer le plateau': 'Rename plate', 'Supprimer le plateau': 'Delete plate', 'Orienter automatiquement les objets du plateau': 'Auto orient objects on this plate',
   'Disposer les objets du plateau': 'Arrange objects on this plate', 'Réglages du plateau (type de plateau, séquence, vase)': 'Plate settings (bed type, sequence, spiral vase)',
   '0 ou Ctrl+0': '0 or Ctrl+0', '1 … 6 ou Ctrl+1 … Ctrl+6': '1 … 6 or Ctrl+1 … Ctrl+6',
+  'Aligner à gauche du plateau': 'Align to plate left', 'Centrer en X sur le plateau': 'Center on plate (X)', 'Aligner à droite du plateau': 'Align to plate right',
+  "Aligner à l'avant du plateau": 'Align to plate front', 'Centrer en Y sur le plateau': 'Center on plate (Y)', "Aligner à l'arrière du plateau": 'Align to plate back',
 };
 const PATTERNS = [
   [/^(\d+) objet\(s\)$/, '$1 object(s)'], [/^Plateau (\d+)$/, 'Plate $1'], [/^couche (\d+) · ([\d.]+) mm$/, 'layer $1 · $2 mm'],

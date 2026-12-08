@@ -33,6 +33,7 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 - Slicer : **équerres de sélection** blanches aux coins de la boîte englobante de la pièce sélectionnée (Orca).
 - Slicer : **Préparer et l'Aperçu partagent la caméra**, comme Orca. Passer d'un onglet à l'autre garde le même point de vue.
 - Slicer : **touches 0 à 6 sans Ctrl pour changer de vue**, comme Orca (défaut, dessus, dessous, face, arrière, gauche, droite). Ctrl+0…6 marche toujours. L'Aperçu accepte maintenant toutes ces vues.
+- Slicer : panneau Déplacer, **ligne « Plateau » d'Orca** : aligner la pièce à gauche, au centre ou à droite du plateau, et à l'avant, au centre ou à l'arrière (icônes d'Orca, marge de 2 mm).
 - Séchage : « chauffe douce ». La température de la résistance de la Box est plafonnée à la consigne + 15 °C (70 °C au maximum). Le chauffage est coupé au-delà de ce plafond, puis relancé quand elle est redescendue de 8 °C. Auparavant, l'air soufflé sur les bobines dépassait 100 °C pour une consigne de 45 °C.
 
 ### Modifié

@@ -169,6 +169,9 @@
           <span class="gp-scale">Échelle</span><input class="gp-scale" type="number" step="1" id="scl-x"><input class="gp-scale" type="number" step="1" id="scl-y"><input class="gp-scale" type="number" step="1" id="scl-z"><span class="gp-scale unit">%</span>
           <span class="gp-scale">Taille</span><input class="gp-scale" type="number" step="0.1" id="size-x"><input class="gp-scale" type="number" step="0.1" id="size-y"><input class="gp-scale" type="number" step="0.1" id="size-z"><span class="gp-scale unit">mm</span>
         </div>
+        <div class="gp-align gp-move"><span>Plateau</span>
+          <button data-align="x-min" title="Aligner à gauche du plateau"><i data-orca="align_x_min"></i></button><button data-align="x-center" title="Centrer en X sur le plateau"><i data-orca="align_x_center"></i></button><button data-align="x-max" title="Aligner à droite du plateau"><i data-orca="align_x_max"></i></button>
+          <button data-align="y-min" title="Aligner à l'avant du plateau"><i data-orca="align_y_min"></i></button><button data-align="y-center" title="Centrer en Y sur le plateau"><i data-orca="align_y_center"></i></button><button data-align="y-max" title="Aligner à l'arrière du plateau"><i data-orca="align_y_max"></i></button></div>
         <label class="check gp-scale"><input type="checkbox" id="uniform" checked> Échelle uniforme</label>
         <label class="check hidden gp-move" id="obj-plate-row">Plateau <select id="obj-plate" style="margin-left:6px"></select></label>
         <div class="gp-foot"><span class="muted small" id="obj-name"></span><span style="flex:1"></span><button class="btn small" id="obj-done" title="Fermer l'outil (Échap)">Terminé</button></div>
