@@ -3206,7 +3206,7 @@ const KEYS = [
     ['L', 'Peindre les supports'], ['P', 'Peindre la couture'], ['N', 'Peindre les couleurs'], ['H', 'Peindre le fuzzy skin']]],
   ['Peinture', [['S / F', 'Pinceau / remplissage'], ['Ctrl+molette', 'Rayon du pinceau'], ['Maj+clic', 'Effacer'], ['Échap', 'Quitter la peinture']]],
   ['Souris (comme Orca)', [['Glisser un objet (clic gauche)', 'Le déplacer sur le plateau'], ['Glisser dans le vide (clic gauche)', 'Tourner la vue'], ['Clic droit ou bouton du milieu + glisser', 'Déplacer la vue'], ['Molette', 'Zoom']]],
-  ['Vue', [['Ctrl+0', 'Vue par défaut'], ['Ctrl+1 … Ctrl+6', 'Dessus, dessous, face, arrière, gauche, droite'], ['Ctrl+7', 'Plateau courant'], ['I / O', 'Zoom avant / arrière'],
+  ['Vue', [['0 ou Ctrl+0', 'Vue par défaut'], ['1 … 6 ou Ctrl+1 … Ctrl+6', 'Dessus, dessous, face, arrière, gauche, droite'], ['Ctrl+7', 'Plateau courant'], ['I / O', 'Zoom avant / arrière'],
     ['Tab', 'Passer de Préparer à Aperçu'], ['Maj+Tab', 'Replier / déplier le panneau latéral'], ['Ctrl+F', 'Chercher un réglage'], ['?', 'Cette liste']]],
   ['Aperçu', [['↑ / ↓', 'Couche suivante / précédente (Maj+Ctrl : ×5)'], ['← / →', 'Mouvement précédent / suivant (Maj+Ctrl : ×5)'], ['Début / Fin', 'Premier / dernier mouvement'],
     ['L', 'Mode une seule couche'], ['Maj+G', 'Aller à la couche…'], ['Espace', 'Lecture animée']]],
@@ -3307,6 +3307,8 @@ function onKey(e) {
   });
   if (ctrl && k === 'f') return go(() => { showTab('prepare'); $('opt-search').focus(); });
   if (ctrl && /^[0-7]$/.test(k)) return go(() => { const v = ['iso', 'top', 'bottom', 'front', 'back', 'left', 'right', 'iso'][+k]; (prev ? preview : plate).view?.(v); });
+  // Orca : 0 à 6 sans modificateur = vues (défaut, dessus, dessous, face, arrière, gauche, droite)
+  if (!ctrl && !e.altKey && /^[0-6]$/.test(k)) return go(() => { const v = ['iso', 'top', 'bottom', 'front', 'back', 'left', 'right'][+k]; (prev ? preview : plate).view?.(v); });
   if (k === '?') return go(shortcutsModal);
   if (k === 'Tab' && !ctrl) return go(() => {
     if (e.shiftKey) { toggleSidebar(); return; }

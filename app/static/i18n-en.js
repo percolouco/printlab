@@ -2279,4 +2279,6 @@ window.PL_EN = {
 "Orienter automatiquement les objets du plateau": "Auto orient objects on this plate",
 "Disposer les objets du plateau": "Arrange objects on this plate",
 "Réglages du plateau (type de plateau, séquence, vase)": "Plate settings (bed type, sequence, spiral vase)",
+"0 ou Ctrl+0": "0 or Ctrl+0",
+"1 … 6 ou Ctrl+1 … Ctrl+6": "1 … 6 or Ctrl+1 … Ctrl+6",
 };

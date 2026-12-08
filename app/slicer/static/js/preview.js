@@ -367,7 +367,8 @@ export class Preview {
     // comme Orca : l'Aperçu garde le cadrage du plateau entier (pas de zoom sur la pièce)
     const t = new THREE.Vector3(b.cx, b.cy, 0);
     const iso = orcaDefaultView(this.camera, b.maxX - b.minX, b.maxY - b.minY, b.cx, b.cy);
-    const pos = { iso, top: [t.x, t.y - 0.001, d] }[name] || iso;
+    const h = d * 0.35;
+    const pos = { iso, top: [t.x, t.y - 0.001, d], bottom: [t.x, t.y + 0.001, -d], front: [t.x, t.y - d, h], back: [t.x, t.y + d, h], left: [t.x - d, t.y, h], right: [t.x + d, t.y, h] }[name] || iso;
     this.camera.position.set(...pos);
     this.controls.target.copy(t);
     this.controls.update();
