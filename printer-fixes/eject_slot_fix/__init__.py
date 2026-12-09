@@ -20,8 +20,10 @@ import logging
 
 def _wrap(cls):
     orig = cls.__dict__.get('flow_decision_func')
-    if orig is None or getattr(orig, '_eject_fix', False):
+    if orig is None:
         return False
+    if getattr(orig, '_eject_fix', False):
+        return True  # déjà en place : FIRMWARE_RESTART garde le même processus Python
 
     def flow_decision_func(self, flow, *args, **kwargs):
         ret = orig(self, flow, *args, **kwargs)
