@@ -12,6 +12,9 @@ versions selon [SemVer](https://semver.org/lang/fr/).
   la couleur prend son nom français et la teinte de la bobine (pastille), matières et couleurs sont triées. Une variante
   passe en rupture quand il reste moins que la pièce + 100 g (réglage `shop_margin_g`) et revient avec la bobine suivante.
   Synchro toutes les 15 min et `POST /api/catalogue/stock-sync` ; `GET /api/catalogue/stock-offers` liste l'offre.
+- Boutique : page **« Nos couleurs »** (`/nos-couleurs/`) régénérée par la même synchro : une pastille par couleur en
+  stock (≥ 150 g), rangée par matière de vente, avec la gamme et la référence Bambu Lab (`bambu_colors.json`) et un rendu
+  selon la finition (brillant, mat, soie, marbre). Mise à jour seulement quand l'offre change.
 - **Boutique** (menu Boutique) : propositions de modèles Thingiverse à valider ou refuser ; une validation revérifie la licence
   (preuve datée), télécharge et conserve les fichiers, les découpe avec Orca pour chaque matière et crée la fiche produit en
   brouillon dans WooCommerce (photo, prix, poids, crédit de l'auteur). Calcul du prix de revient (méthode CNC Kitchen) avec

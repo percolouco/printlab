@@ -17,15 +17,23 @@ Rien n'est jamais envoyé à l'imprimante.
 """
 
 import asyncio
+import hashlib
+import html
 import json
 import re
 import traceback
+from pathlib import Path
+
+import httpx
 
 from . import catalogue, db
 
 ATTR_MATIERE, ATTR_COULEUR = 1, 2
 DEFAULT_VENDORS = ["Bambu Lab"]
 DEFAULT_MARGIN_G = 100
+BAMBU = json.loads((Path(__file__).parent / "bambu_colors.json").read_text())["colors"]
+PALETTE_SLUG = "nos-couleurs"
+PALETTE_MIN_G = 150          # sur la page des couleurs : assez pour une petite pièce
 
 FINISH_SUFFIX = {"basic": "", "": "", "matte": " mat", "silk": " Silk", "silk+": " Silk", "marble": " Marbre",
                  "sparkle": " pailleté", "metal": " métal", "glow": " phosphorescent", "galaxy": " Galaxy",
@@ -67,7 +75,7 @@ def offers():
     vendors, _ = _settings()
     c = db.connect()
     try:
-        rows = c.execute(f"""SELECT f.id, f.name, f.material, f.finish, f.color_hex,
+        rows = c.execute(f"""SELECT f.id, f.name, f.material, f.finish, f.color_hex, f.external_id AS code, v.name AS vendor,
                     SUM(COALESCE(s.initial_weight, f.weight, 1000) - s.used_weight) AS rest
                 FROM filaments f JOIN vendors v ON v.id = f.vendor_id
                 JOIN spools s ON s.filament_id = f.id AND s.archived = 0
@@ -83,7 +91,11 @@ def offers():
         mat = base + FINISH_SUFFIX.get(fin, " " + r["finish"])
         col = colour_name(r["name"], r["material"], r["finish"])
         k = (mat, col)
-        o = out.setdefault(k, {"matiere": mat, "base": base, "couleur": col, "hex": "#" + (r["color_hex"] or "888888")[:6], "rest": 0.0})
+        cat = BAMBU.get(str(r["code"] or "")) if r["vendor"] == "Bambu Lab" else None
+        o = out.setdefault(k, {"matiere": mat, "base": base, "couleur": col, "hex": "#" + (r["color_hex"] or "888888")[:6], "rest": 0.0,
+                               "finish": fin, "vendor": r["vendor"], "code": r["code"] if cat else None,
+                               "gamme": cat[0] if cat else f"{base} {r['finish'] or ''}".strip(),
+                               "hexes": ["#" + h for h in cat[3]] if cat else ["#" + (r["color_hex"] or "888888")[:6]]})
         o["rest"] += max(r["rest"] or 0, 0)
     return sorted(out.values(), key=lambda o: (o["matiere"], o["couleur"]))
 
@@ -208,6 +220,76 @@ def sync_product(wc_id, product=None):
             "instock": sum(1 for k, o in want.items() if o["rest"] >= float(mats[o["base"]].get("g") or 0) + margin)}
 
 
+# ---------- Page « Nos couleurs » ----------
+
+MATIERE_TXT = {
+    "PLA": "Le plus courant : rigide, léger brillant, idéal en intérieur.",
+    "PLA mat": "Aspect mat et velouté qui masque les couches d'impression.",
+    "PLA Silk": "Brillant soyeux à reflets métallisés, pour la déco.",
+    "PLA Marbre": "Effet pierre moucheté, chaque pièce est unique.",
+    "PETG": "Plus résistant et un peu souple ; supporte l'humidité et le soleil (jusqu'à ~70 °C).",
+    "PETG mat": "Les qualités du PETG avec un fini mat.",
+    "ABS": "Résiste à la chaleur (~90 °C) et aux chocs : garage, voiture, atelier.",
+}
+
+
+def _chip_class(finish, gamme):
+    g = (gamme or "").lower()
+    for k in ("silk", "marble", "matte", "sparkle", "metal", "galaxy", "translucent", "glow"):
+        if k in g or k in (finish or ""):
+            return k
+    return "basic"
+
+
+def palette_html(offs):
+    """Contenu de la page : une section par matière de vente, une pastille par couleur disponible."""
+    mt, ct = _terms(ATTR_MATIERE), _terms(ATTR_COULEUR)
+    by = {}
+    for o in offs:
+        by.setdefault(o["matiere"], []).append(o)
+    out = ['<div class="pl-palette">',
+           '<p class="pl-intro">Les couleurs ci-dessous sont celles que nous avons en stock en ce moment : '
+           'nous imprimons avec des filaments Bambu Lab. Le rendu réel peut varier légèrement selon votre écran.</p>']
+    for mat in sorted(by, key=mat_key):
+        cols = sorted(by[mat], key=lambda o: colour_key(o["hex"]))
+        ms = (mt.get(mat) or {}).get("slug", "")
+        out.append(f'<section class="pl-mat" data-matiere="{html.escape(ms)}"><h2>{html.escape(mat)} '
+                   f'<span>{len(cols)} couleur{"s" if len(cols) > 1 else ""}</span></h2>')
+        if mat in MATIERE_TXT:
+            out.append(f'<p class="pl-mat-txt">{html.escape(MATIERE_TXT[mat])}</p>')
+        out.append('<ul class="pl-grid">')
+        for o in cols:
+            hx = o["hexes"] if len(o["hexes"]) > 1 else [o["hex"]]     # même teinte que la pastille de la fiche
+            bg = hx[0] if len(hx) == 1 else f"linear-gradient(135deg,{','.join(hx)})"
+            cs = (ct.get(o["couleur"]) or {}).get("slug", "")
+            ref = f'{html.escape(o["gamme"])}' + (f' · réf. {html.escape(str(o["code"]))}' if o["code"] else "")
+            out.append(f'<li class="pl-col" data-matiere="{html.escape(ms)}" data-couleur="{html.escape(cs)}" title="{html.escape(o["couleur"])}">'
+                       f'<span class="pl-chip pl-{_chip_class(o["finish"], o["gamme"])}" style="--c:{hx[0]};background:{bg}"></span>'
+                       f'<strong>{html.escape(o["couleur"])}</strong><small>{ref}</small></li>')
+        out.append('</ul></section>')
+    out.append('</div>')
+    return "\n".join(out)
+
+
+def publish_palette():
+    """Met à jour la page WordPress « Nos couleurs » si l'offre a changé."""
+    if not (catalogue.WP_USER and catalogue.WP_PASS):
+        return {"skip": "WP_USER / WP_APP_PASSWORD absents"}
+    offs = [o for o in offers() if o["rest"] >= PALETTE_MIN_G]
+    content = palette_html(offs)
+    digest = hashlib.sha1(content.encode()).hexdigest()
+    auth, base = (catalogue.WP_USER, catalogue.WP_PASS), catalogue.WOO_URL + "/wp-json/wp/v2/pages"
+    r = httpx.get(base, params={"slug": PALETTE_SLUG, "status": "publish,draft,private", "context": "edit"}, auth=auth, timeout=30)
+    r.raise_for_status()
+    pages = r.json()
+    if pages and hashlib.sha1(pages[0]["content"]["raw"].encode()).hexdigest() == digest:
+        return {"page": pages[0]["id"], "changed": False, "colours": len(offs)}
+    body = {"content": content, "title": "Nos couleurs", "slug": PALETTE_SLUG, "status": "publish"}
+    r = httpx.post(base + (f"/{pages[0]['id']}" if pages else ""), json=body, auth=auth, timeout=30)
+    r.raise_for_status()
+    return {"page": r.json()["id"], "changed": True, "colours": len(offs)}
+
+
 def sync_all():
     out, page = [], 1
     while True:
@@ -220,8 +302,14 @@ def sync_all():
                     traceback.print_exc()
                     out.append({"id": p["id"], "error": str(e)})
         if len(r) < 50:
-            return out
+            break
         page += 1
+    try:
+        out.append({"palette": publish_palette()})
+    except Exception as e:
+        traceback.print_exc()
+        out.append({"palette_error": str(e)})
+    return out
 
 
 async def loop(every=900):
