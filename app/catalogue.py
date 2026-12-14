@@ -12,6 +12,7 @@ Cloudflare protège Thingiverse (API, CDN) : les requêtes passent avec les cook
 (variable FLARESOLVERR_URL). Rien n'est jamais envoyé à l'imprimante.
 """
 import hashlib
+import io
 import json
 import math
 import os
@@ -25,6 +26,7 @@ from urllib.parse import urlparse
 
 import httpx
 from curl_cffi import requests as creq
+from PIL import Image
 
 from . import db
 
@@ -203,10 +205,12 @@ def save_image(iid, url):
         return
     try:
         r = cf.get(url)
-        if r.status_code == 200 and r.content[:3] in (b"\xff\xd8\xff", b"\x89PN"):
+        if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
             d = DATA / str(iid)
             d.mkdir(parents=True, exist_ok=True)
-            (d / "image.jpg").write_bytes(r.content)
+            im = Image.open(io.BytesIO(r.content))       # le CDN renvoie souvent du WebP : tout est converti en JPEG
+            im.thumbnail((1600, 1600))
+            im.convert("RGB").save(d / "image.jpg", "JPEG", quality=88)
     except Exception:
         traceback.print_exc()
 
