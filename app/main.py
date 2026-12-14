@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
-from . import catalogue, db, eta, images, invoices, macros, modelsearch, notify, rfid, rfid_writer, workshop
+from . import boutique_stock, catalogue, db, eta, images, invoices, macros, modelsearch, notify, rfid, rfid_writer, workshop
 from .backups import Backups
 from .boxheat import BoxHeat
 from .gfiles import GFiles
@@ -1141,6 +1141,7 @@ async def _start_tracker():
     asyncio.create_task(BOXHEAT.run())
     asyncio.create_task(BACKUPS.run())
     asyncio.create_task(_dry_then_print_loop())
+    asyncio.create_task(boutique_stock.loop())
 
 
 def _track_out(r):
@@ -1625,6 +1626,20 @@ def cat_woo_status():
     finally:
         c.close()
     return {"ok": True}
+
+
+@app.post("/api/catalogue/stock-sync")
+def cat_stock_sync():
+    """Variantes Matière × Couleur des fiches boutique alignées sur les bobines (aussi fait toutes les 15 min)."""
+    try:
+        return {"ok": True, "products": boutique_stock.sync_all()}
+    except Exception as e:
+        raise HTTPException(502, str(e))
+
+
+@app.get("/api/catalogue/stock-offers")
+def cat_stock_offers():
+    return {"offers": boutique_stock.offers()}
 
 
 @app.get("/api/catalogue/{iid}/image")
