@@ -310,12 +310,11 @@ def palette_html(offs):
             hx = o["hexes"] if len(o["hexes"]) > 1 else [o["hex"]]     # même teinte que la pastille de la fiche
             bg = hx[0] if len(hx) == 1 else f"linear-gradient(135deg,{','.join(hx)})"
             cs = (ct.get(o["couleur"]) or {}).get("slug", "")
-            ref = f'{html.escape(o["gamme"])}' + (f' · réf. {html.escape(str(o["code"]))}' if o["code"] else "")
             out.append(f'<li class="pl-col" data-matiere="{html.escape(ms)}" data-couleur="{html.escape(cs)}" title="{html.escape(o["couleur"])}">'
                        + (f'<img class="pl-photo" src="{html.escape(vis[o["fid"]])}" alt="{html.escape(o["gamme"] + " " + o["couleur"])}" loading="lazy" width="180" height="180">'
                           if o["fid"] in vis else
                           f'<span class="pl-chip pl-{_chip_class(o["finish"], o["gamme"])}" style="--c:{hx[0]};background:{bg}"></span>') +
-                       f'<strong>{html.escape(o["couleur"])}</strong><small>{ref}</small></li>')
+                       f'<strong>{html.escape(o["couleur"])}</strong></li>')
         out.append('</ul></section>')
     out.append('</div>')
     return "\n".join(out)
