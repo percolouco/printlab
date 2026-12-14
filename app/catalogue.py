@@ -160,6 +160,18 @@ def licence_verdict(lic, is_remix=False, ancestors_lic=()):
     return "A_VERIFIER" if is_remix and not ancestors_lic else "OUI"
 
 
+def licence_verdict_any(lic, is_remix=False, ancestors_lic=()):
+    """Comme licence_verdict, avec les licences maison des sites : la « Standard Digital File License » de MakerWorld
+    (et ses variantes exclusives) interdit la vente des impressions ; un parent de remix inconnu impose une vérification."""
+    s = (lic or "").lower()
+    if "standard digital file" in s or "exclusive" in s:
+        return "NON"
+    v = licence_verdict(lic, is_remix, [a for a in ancestors_lic if a != "?"])
+    if v == "OUI" and "?" in ancestors_lic:
+        return "A_VERIFIER"
+    return v
+
+
 def thing_info(tid):
     d = tv(f"things/{int(tid)}")
     anc = d.get("ancestors") or []
@@ -178,10 +190,261 @@ def thing_info(tid):
         "image": img, "likes": d.get("like_count"), "downloads": d.get("download_count")}
 
 
+# ---------- Printables et MakerWorld ----------
+# Perco se connecte à ces sites avec Google : on réutilise les cookies de session de son navigateur, exportés au
+# format cookies.txt dans DATA_DIR/secrets/{printables,makerworld}.txt (lecture seule pour l'appli). Ils ne servent
+# qu'à télécharger les fichiers des modèles validés ; la lecture des fiches et des licences est publique.
+
+SECRETS = db.DATA_DIR / "secrets"
+PR_API = "https://api.printables.com/graphql/"
+MW_API = "https://makerworld.com/api/v1/"
+
+
+def session_cookies(site):
+    f = SECRETS / f"{site}.txt"
+    out = {}
+    if f.exists():
+        for line in f.read_text(errors="replace").splitlines():
+            line = line.replace("#HttpOnly_", "", 1)
+            p = line.split("\t")
+            if len(p) >= 7 and not line.startswith("#"):
+                out[p[5]] = (p[6], int(p[4] or 0))
+    return out
+
+
+def _jwt_exp(tok):
+    """Échéance (epoch) d'un jeton JWT, lue dans sa charge utile (sans vérifier la signature)."""
+    try:
+        import base64
+        pl = tok.split(".")[1]
+        return int(float(json.loads(base64.urlsafe_b64decode(pl + "=" * (-len(pl) % 4))).get("exp") or 0))
+    except Exception:
+        return 0
+
+
+def sessions_status():
+    """Échéance des sessions Printables / MakerWorld (pour la page Boutique). Pour Printables, c'est le jeton de
+    renouvellement qui compte : le jeton d'accès (1 h) est renouvelé automatiquement."""
+    st = {}
+    for site, key in (("printables", "auth.refresh_token"), ("makerworld", "token")):
+        v = session_cookies(site).get(key)
+        exp = (_jwt_exp(v[0]) or v[1]) if v else None
+        st[site] = {"ok": bool(v) and (not exp or exp > time.time()), "expires": exp}
+    return st
+
+
+_pr_lock = threading.Lock()
+
+
+def _printables_refresh():
+    """Nouveau jeton d'accès Printables à partir du jeton de renouvellement (GET /auth/refresh, qui renvoie aussi un
+    nouveau jeton de renouvellement) ; les cookies sont réécrits dans le fichier de session."""
+    f = SECRETS / "printables.txt"
+    ck = session_cookies("printables")
+    rt = ck.get("auth.refresh_token")
+    if not rt:
+        raise RuntimeError(f"Session Printables expirée et pas de jeton de renouvellement (auth.refresh_token) dans {f}")
+    r = creq.get("https://www.printables.com/auth/refresh", cookies={"auth.refresh_token": rt[0]}, impersonate="chrome",
+                 timeout=30, allow_redirects=False)
+    jar = {c.name: (c.value, c.path) for c in r.cookies.jar if c.name.startswith("auth.")}
+    if "auth.access_token" not in jar:
+        raise RuntimeError(f"Renouvellement de la session Printables refusé ({r.status_code}) : réexporte les cookies")
+    keep = [l for l in f.read_text().splitlines() if len(l.split("\t")) >= 7 and l.replace("#HttpOnly_", "").split("\t")[5] not in jar
+            and not l.startswith("# ")]
+    new = [f".printables.com\tTRUE\t{p or '/'}\tTRUE\t{_jwt_exp(v) or int(time.time()) + 3600}\t{k}\t{v}" for k, (v, p) in jar.items()]
+    tmp = f.with_suffix(".tmp")
+    tmp.write_text("# Netscape HTTP Cookie File\n" + "\n".join(keep + new) + "\n")
+    tmp.chmod(0o600)
+    tmp.replace(f)
+    return jar["auth.access_token"][0]
+
+
+def _session_token(site, key):
+    v = session_cookies(site).get(key)
+    if site == "printables":
+        with _pr_lock:
+            v = session_cookies(site).get(key)
+            if not v or (_jwt_exp(v[0]) or v[1]) < time.time() + 120:
+                return _printables_refresh()
+            return v[0]
+    if not v:
+        raise RuntimeError(f"Pas de session {site} : exporte les cookies du site (cookies.txt) dans {SECRETS}/{site}.txt")
+    exp = _jwt_exp(v[0]) or v[1]
+    if exp and exp < time.time():
+        raise RuntimeError(f"Session {site} expirée le {datetime.fromtimestamp(exp):%d/%m/%Y %H:%M} : réexporte les cookies")
+    return v[0]
+
+
+def pr_gql(query, variables=None, auth=False):
+    h = {"Authorization": "Bearer " + _session_token("printables", "auth.access_token")} if auth else {}
+    r = creq.post(PR_API, json={"query": query, "variables": variables or {}}, headers=h, impersonate="chrome", timeout=60)
+    r.raise_for_status()
+    d = r.json()
+    if d.get("errors"):
+        raise RuntimeError("Printables : " + "; ".join(e.get("message", "") for e in d["errors"])[:300])
+    return d["data"]
+
+
+def mw_get(path, auth=False):
+    h = {"Authorization": "Bearer " + _session_token("makerworld", "token")} if auth else {}
+    r = creq.get(MW_API + path.lstrip("/"), headers=h, impersonate="chrome", timeout=60)
+    r.raise_for_status()
+    return r.json()
+
+
+def _tv_licence_of(url):
+    m = re.search(r"thing:(\d+)", url or "")
+    if not m:
+        return "?"
+    try:
+        return tv(f"things/{m.group(1)}").get("license") or "?"
+    except Exception:
+        return "?"
+
+
+PR_FIELDS = """id name slug license{ name abbreviation } user{ publicUsername handle } likesCount downloadCount
+               image{ filePath } remixParents{ url parentPrint{ id name slug license{ name } } }"""
+
+
+def printables_info(pid):
+    d = pr_gql(f"query M($id: ID!){{ print(id:$id){{ {PR_FIELDS} }} }}", {"id": str(pid)})["print"]
+    if not d:
+        raise RuntimeError(f"Modèle Printables {pid} introuvable")
+    anc, anc_lic = [], []
+    for p in d.get("remixParents") or []:
+        pp = p.get("parentPrint")
+        if pp:
+            anc.append((pp["name"], f"https://www.printables.com/model/{pp['id']}-{pp['slug']}"))
+            anc_lic.append((pp.get("license") or {}).get("name") or "?")
+        else:
+            anc.append((p.get("url"), p.get("url")))
+            anc_lic.append(_tv_licence_of(p.get("url")))
+    lic = (d.get("license") or {}).get("name")
+    user = d.get("user") or {}
+    img = d.get("image") or {}
+    return d, {
+        "url": f"https://www.printables.com/model/{d['id']}-{d['slug']}", "title": d["name"], "author": user.get("publicUsername"),
+        "author_url": f"https://www.printables.com/@{user.get('handle')}" if user.get("handle") else None,
+        "licence": lic, "verdict": licence_verdict_any(lic, bool(anc), anc_lic),
+        "remix_of": ", ".join(f"{n} ({u}, {l})" for (n, u), l in zip(anc, anc_lic)) or None,
+        "image": "https://media.printables.com/" + img["filePath"] if img.get("filePath") else None,
+        "likes": d.get("likesCount"), "downloads": d.get("downloadCount")}
+
+
+def _mw_licence(lic):
+    """Licences MakerWorld (« BY-NC-SA », « CC0 », « Standard Digital File License »…) → libellé type Thingiverse."""
+    s = (lic or "").strip()
+    u = s.upper()
+    if u.startswith("BY") or u.startswith("CC-BY") or u.startswith("CC BY"):
+        parts = [x for x in re.split(r"[-\s]+", u.replace("CC", "")) if x]
+        lab = "Creative Commons - Attribution"
+        if "NC" in parts:
+            lab += " - Non-Commercial"
+        if "SA" in parts:
+            lab += " - Share Alike"
+        if "ND" in parts:
+            lab += " - No Derivatives"
+        return lab
+    if u in ("CC0", "CC-0", "PUBLIC DOMAIN"):
+        return "Creative Commons - Public Domain Dedication"
+    return s
+
+
+def makerworld_info(did):
+    d = mw_get(f"design-service/design/{int(did)}")
+    origins = d.get("originals") or []
+    anc, anc_lic = [], []
+    for o in origins[:5]:
+        oid = o.get("id") or o.get("designId") if isinstance(o, dict) else None
+        try:
+            od = mw_get(f"design-service/design/{int(oid)}") if oid else {}
+            anc.append((od.get("title") or str(oid), f"https://makerworld.com/models/{oid}"))
+            anc_lic.append(_mw_licence(od.get("license")) or "?")
+        except Exception:
+            anc.append((str(oid), None)); anc_lic.append("?")
+    lic = _mw_licence(d.get("license"))
+    cr = d.get("designCreator") or {}
+    return d, {
+        "url": f"https://makerworld.com/models/{d['id']}", "title": d.get("title"), "author": cr.get("name"),
+        "author_url": f"https://makerworld.com/@{cr.get('handle')}" if cr.get("handle") else None,
+        "licence": lic, "verdict": licence_verdict_any(lic, bool(origins), anc_lic),
+        "remix_of": ", ".join(f"{n} ({u}, {l})" for (n, u), l in zip(anc, anc_lic)) or None,
+        "image": d.get("coverUrl"), "likes": d.get("likeCount"), "downloads": d.get("downloadCount")}
+
+
+def parse_model_url(url):
+    """Lien d'un modèle → (source, identifiant)."""
+    u = (url or "").strip()
+    for src, pat in (("thingiverse", r"thingiverse\.com/thing:(\d+)"), ("printables", r"printables\.com/(?:[a-z]{2}/)?model/(\d+)"),
+                     ("makerworld", r"makerworld\.com/(?:[a-z]{2}/)?models/(\d+)")):
+        m = re.search(pat, u)
+        if m:
+            return src, m.group(1)
+    return None, None
+
+
+SOURCES = {"thingiverse": thing_info, "printables": printables_info, "makerworld": makerworld_info}
+
+
+def model_info(source, sid):
+    if source not in SOURCES:
+        raise ValueError(f"Source inconnue : {source}")
+    return SOURCES[source](sid)
+
+
+def download_files(source, sid, raw, dest: Path):
+    """Télécharge les fichiers imprimables du modèle dans dest ; renvoie la liste des fichiers."""
+    out = []
+
+    def keep(name, fetch):
+        if Path(name).suffix.lower() not in PRINTABLE:
+            return
+        dst = dest / _safe(name)
+        if not dst.exists():
+            dst.write_bytes(fetch())
+        out.append({"name": dst.name, "size": dst.stat().st_size, "use": True})
+
+    if source == "thingiverse":
+        for f in tv(f"things/{int(sid)}/files"):
+            def fetch(f=f):
+                r = cf.get(f.get("direct_url") or f["download_url"], headers={"Authorization": "Bearer " + TV_TOKEN})
+                r.raise_for_status()
+                return r.content
+            keep(f["name"], fetch)
+    elif source == "printables":
+        d = pr_gql("query F($id: ID!){ print(id:$id){ stls{ id name } } }", {"id": str(sid)})["print"]
+        q = ("mutation G($id: ID!, $printId: ID!, $fileType: DownloadFileTypeEnum!, $source: DownloadSourceEnum!){ "
+             "getDownloadLink(id:$id, printId:$printId, fileType:$fileType, source:$source){ ok errors{ messages } output{ link } } }")
+        for f in d.get("stls") or []:
+            def fetch(f=f):
+                g = pr_gql(q, {"id": f["id"], "printId": str(sid), "fileType": "stl", "source": "model_detail"}, auth=True)["getDownloadLink"]
+                if not g.get("ok"):
+                    raise RuntimeError("Printables refuse le téléchargement : " + json.dumps(g.get("errors"))[:200])
+                r = creq.get(g["output"]["link"], impersonate="chrome", timeout=120)
+                r.raise_for_status()
+                return r.content
+            keep(f["name"], fetch)
+    elif source == "makerworld":
+        # un fichier .3mf par « profil d'impression » publié : on prend le plus téléchargé (ou celui par défaut)
+        inst = sorted(raw.get("instances") or [], key=lambda i: (i.get("id") != raw.get("defaultInstanceId"), -(i.get("downloadCount") or 0)))
+        if inst:
+            j = mw_get(f"design-service/instance/{inst[0]['id']}/f3mf?type=download", auth=True)
+
+            def fetch():
+                r = creq.get(j["url"], impersonate="chrome", timeout=180)
+                r.raise_for_status()
+                return r.content
+            keep(j.get("name") or f"makerworld-{sid}.3mf", fetch)
+    # un STEP publié à côté d'un STL / 3MF est la même pièce en version CAO : on ne le découpe pas (sinon poids doublé)
+    if any(Path(f["name"]).suffix.lower() in (".stl", ".3mf", ".obj") for f in out):
+        for f in out:
+            if Path(f["name"]).suffix.lower() in (".step", ".stp"):
+                f["use"] = False
+    return out
+
+
 def propose(source, source_id, name_fr=None, pitch=None, category_id=None, decor=False, note=None):
-    if source != "thingiverse":
-        raise ValueError("Seul Thingiverse est pris en charge pour l'instant")
-    _, info = thing_info(source_id)
+    _, info = model_info(source, source_id)
     c = conn()
     try:
         old = c.execute("SELECT id,status FROM cat_items WHERE source=? AND source_id=?", (source, str(source_id))).fetchone()
@@ -341,7 +604,7 @@ def process(iid, settings_value, materials=None):
             d = DATA / str(iid)
             (d / "files").mkdir(parents=True, exist_ok=True)
             _set(c, iid, status="processing", step="Vérification de la licence", error=None, decided_at=now())
-            raw, info = thing_info(it["source_id"])
+            raw, info = model_info(it["source"], it["source_id"])
             proof = d / f"licence-{datetime.now():%Y%m%d-%H%M%S}.json"
             blob = json.dumps({"checked_at": now(), "url": info["url"], "licence": info["licence"], "verdict": info["verdict"],
                                "remix_of": info["remix_of"], "author": info["author"], "api": raw}, ensure_ascii=False, indent=1)
@@ -352,17 +615,7 @@ def process(iid, settings_value, materials=None):
                 raise RuntimeError(f"Licence non commerciale : {info['licence']}")
 
             _set(c, iid, step="Téléchargement des fichiers")
-            files = []
-            for f in tv(f"things/{int(it['source_id'])}/files"):
-                ext = Path(f["name"]).suffix.lower()
-                if ext not in PRINTABLE:
-                    continue
-                dst = d / "files" / _safe(f["name"])
-                if not dst.exists():
-                    r = cf.get(f.get("direct_url") or f["download_url"], headers={"Authorization": "Bearer " + TV_TOKEN})
-                    r.raise_for_status()
-                    dst.write_bytes(r.content)
-                files.append({"name": dst.name, "size": dst.stat().st_size, "use": True})
+            files = download_files(it["source"], it["source_id"], raw, d / "files")
             if not files:
                 raise RuntimeError("Aucun fichier imprimable (STL / 3MF / STEP) dans ce modèle")
             if not (d / "image.jpg").exists():

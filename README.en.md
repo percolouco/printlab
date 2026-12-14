@@ -84,7 +84,7 @@ The interface is available in **English and French** (**Settings → Appearance 
   suggests the spools to create with the **price actually paid** (discounts and shipping split), then adds them to stock once you confirm.
 
 ### 🛒 Shop (WooCommerce)
-- **Model proposals** to sort (Approve / Reject), added from a Thingiverse link or through the API (`POST /api/catalogue/propose`).
+- **Model proposals** to sort (Approve / Reject), added from a **Thingiverse, Printables or MakerWorld** link or through the API (`POST /api/catalogue/propose`).
   The licence is read on arrival: non-commercial clause, or a remix of a non-commercial model, means automatic rejection.
 - **Approve** re-checks the licence and keeps a **dated proof** (JSON + SHA-256), downloads the files, **slices them with Orca**
   for each chosen material (real grams and time) and creates a **draft product** in WooCommerce: photo, category, price,
@@ -95,6 +95,11 @@ The interface is available in **English and French** (**Settings → Appearance 
 - **Production files** kept in PrintLab, so you can always reprint what you sell.
 - Thingiverse sits behind Cloudflare: PrintLab uses Chrome's TLS fingerprint (curl_cffi) and can fall back on
   [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr). Nothing is ever sent to the printer.
+
+- **Printables and MakerWorld**: model pages and licences are public; to download files PrintLab reuses your session
+  (Google sign-in included): export the site cookies as `cookies.txt` to `data/secrets/printables.txt` /
+  `data/secrets/makerworld.txt` (mode 600). Printables: add the `auth.refresh_token` cookie (path `/auth/refresh`, copy it from
+  F12 → Storage); the session then renews itself. MakerWorld's "Standard Digital File License" is rejected (no sale of prints).
 
 ### 🖨️ Printer (Klipper / Moonraker)
 - **Live drawn view** of the printer: nozzle, bed and chamber temperatures, fans animated according to their speed.

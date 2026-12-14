@@ -10,6 +10,10 @@ versions selon [SemVer](https://semver.org/lang/fr/).
   (preuve datée), télécharge et conserve les fichiers, les découpe avec Orca pour chaque matière et crée la fiche produit en
   brouillon dans WooCommerce (photo, prix, poids, crédit de l'auteur). Calcul du prix de revient (méthode CNC Kitchen) avec
   le prix payé des bobines et la consommation électrique mesurée, réglages et simulateur.
+- Boutique : modèles **Printables** et **MakerWorld** (lien collé ou API) en plus de Thingiverse ; licence vérifiée remix
+  compris (la « Standard Digital File License » de MakerWorld est refusée), téléchargement avec la session du navigateur
+  (cookies), renouvelée automatiquement pour Printables ; alerte quand une session expire. Un STEP publié avec un STL
+  n'est plus découpé en double.
 
 ### Corrigé
 - Recherche Thingiverse : Cloudflare bloquait l'API depuis le serveur (empreinte TLS de Chrome via curl_cffi).

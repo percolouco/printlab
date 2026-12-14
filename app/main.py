@@ -1483,17 +1483,19 @@ def cat_meta():
     return {"counts": counts, "categories": _cat_cats["v"], "params": p, "defaults": catalogue.COST_DEFAULTS,
             "power": catalogue.measured_power(), "eur_kg": kg,
             "stock": {m: {"spools": len(v), "grams": sum(x["rest"] for x in v), "colours": v} for m, v in stock.items()},
-            "woo_url": catalogue.WOO_URL, "flare": bool(catalogue.FLARE), "woo": bool(catalogue.WOO_KEY)}
+            "woo_url": catalogue.WOO_URL, "flare": bool(catalogue.FLARE), "woo": bool(catalogue.WOO_KEY),
+            "sessions": catalogue.sessions_status()}
 
 
 @app.post("/api/catalogue/propose")
 def cat_propose(body: dict = Body(...)):
-    m = re.search(r"thing:(\d+)", str(body.get("url") or "")) if body.get("url") else None
-    sid = str(body.get("source_id") or (m.group(1) if m else "")).strip()
+    src, sid = catalogue.parse_model_url(body.get("url")) if body.get("url") else (None, None)
+    src = src or body.get("source") or "thingiverse"
+    sid = str(sid or body.get("source_id") or "").strip()
     if not sid.isdigit():
-        raise HTTPException(400, "Indique un lien Thingiverse (thing:12345) ou un identifiant")
+        raise HTTPException(400, "Colle le lien d'un modèle Thingiverse, Printables ou MakerWorld")
     try:
-        return catalogue.propose(body.get("source") or "thingiverse", sid, body.get("name_fr"), body.get("pitch"),
+        return catalogue.propose(src, sid, body.get("name_fr"), body.get("pitch"),
                                  body.get("category_id"), body.get("decor"), body.get("note"))
     except Exception as e:
         raise HTTPException(502, f"Lecture du modèle impossible : {e}")

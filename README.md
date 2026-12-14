@@ -82,8 +82,9 @@ L'interface existe en **français et en anglais** (choix dans **Paramètres → 
   propose les bobines à créer avec le **prix réellement payé** (remises et livraison réparties), puis les intègre au stock après validation.
 
 ### 🛒 Boutique (WooCommerce)
-- **Propositions de modèles** à trier (Valider / Refuser), ajoutées par lien Thingiverse ou par l'API (`POST /api/catalogue/propose`).
-  La licence est lue à l'arrivée : clause non commerciale ou remix d'un modèle non commercial = refus automatique.
+- **Propositions de modèles** à trier (Valider / Refuser), ajoutées par lien **Thingiverse, Printables ou MakerWorld** ou par l'API (`POST /api/catalogue/propose`).
+  La licence est lue à l'arrivée : clause non commerciale, « Standard Digital File License » de MakerWorld ou remix d'un
+  modèle non commercial = refus automatique.
 - **Valider** revérifie la licence et en garde une **preuve datée** (JSON + empreinte SHA-256), télécharge les fichiers,
   les **découpe avec Orca** pour chaque matière choisie (grammes et temps réels) et crée la **fiche produit en brouillon**
   dans WooCommerce : photo, catégorie, prix, poids d'expédition, crédit de l'auteur et de la licence.
@@ -93,6 +94,11 @@ L'interface existe en **français et en anglais** (choix dans **Paramètres → 
 - **Fichiers de production** conservés dans PrintLab : tu peux toujours réimprimer ce que tu vends.
 - Thingiverse est protégé par Cloudflare : PrintLab imite l'empreinte TLS de Chrome (curl_cffi) et peut s'appuyer sur
   [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr). Rien n'est envoyé à l'imprimante.
+- **Printables et MakerWorld** : les fiches et licences sont publiques ; pour télécharger les fichiers, PrintLab réutilise
+  ta session (connexion Google comprise) : exporte les cookies du site au format `cookies.txt` dans
+  `data/secrets/printables.txt` / `data/secrets/makerworld.txt` (droits 600). Printables : ajoute le cookie
+  `auth.refresh_token` (chemin `/auth/refresh`, à copier depuis F12 → Stockage) ; la session est ensuite renouvelée toute seule.
+  La page Boutique prévient quand une session expire.
 
 ### 🖨️ Imprimante (Klipper / Moonraker)
 - **Vue en direct** de l'imprimante dessinée : températures de la buse, du plateau, du caisson, ventilateurs animés selon leur vitesse.

@@ -1963,6 +1963,7 @@ routes.models = async (el, rest) => {
 };
 
 // ---------- Boutique : propositions → fiche produit WooCommerce, prix de revient (voir app/catalogue.py) ----------
+const CAT_SRC = {thingiverse: 'Thingiverse', printables: 'Printables', makerworld: 'MakerWorld'};
 const CAT_TABS = [['proposed', 'À trier'], ['products', 'Produits'], ['rejected', 'Refusés'], ['price', 'Calcul du prix']];
 const CAT_ST = {proposed: ['À trier', ''], processing: ['En cours…', 'warn'], draft: ['Fiche créée', 'ok'], error: ['Erreur', 'bad'], rejected: ['Refusé', '']};
 const WC_ST = {draft: 'brouillon', publish: 'en vente', pending: 'en attente de relecture', private: 'privé'};
@@ -1976,6 +1977,7 @@ routes.catalogue = async (el, rest) => {
   const n = meta.counts || {};
   const head = `<h1>Boutique</h1>
   <p class="mut">Les modèles proposés chaque soir arrivent ici. <b>Valider</b> revérifie la licence (preuve datée conservée), télécharge les fichiers, les découpe avec Orca pour chaque matière en stock et crée la fiche produit en <b>brouillon</b> dans la boutique, avec le crédit de l'auteur. Tu relis et publies toi-même. Rien n'est envoyé à l'imprimante.</p>
+  ${Object.entries(meta.sessions || {}).filter(([, v]) => !v.ok).map(([k]) => `<p class="err">Session ${esc(CAT_SRC[k] || k)} absente ou expirée : réexporte les cookies du site (cookies.txt) pour télécharger ses fichiers.</p>`).join('')}
   ${!meta.woo || !meta.flare ? `<p class="err">${!meta.woo ? 'WooCommerce non configuré (WOO_URL, WOO_KEY, WOO_SECRET). ' : ''}${!meta.flare ? 'FlareSolverr non configuré (FLARESOLVERR_URL) : Thingiverse bloque les requêtes du serveur.' : ''}</p>` : ''}
   <div class="seg" style="margin-bottom:14px">${CAT_TABS.map(([k, l]) => {
     const c = k === 'proposed' ? n.proposed : k === 'products' ? (n.draft || 0) + (n.processing || 0) + (n.error || 0) : k === 'rejected' ? n.rejected : null;
@@ -1989,12 +1991,12 @@ routes.catalogue = async (el, rest) => {
   const list = await api('/catalogue?status=' + st);
   const catName = id => (meta.categories.find(c => c.id === id) || {}).name;
   if (tab === 'proposed') {
-    box.innerHTML = `<form id="catadd" class="bar" style="margin-bottom:14px"><input id="caturl" class="gsearch" style="flex:1;max-width:520px" placeholder="Ajouter un modèle : lien Thingiverse (thing:12345)"><button class="btn" type="submit">Ajouter</button></form>
+    box.innerHTML = `<form id="catadd" class="bar" style="margin-bottom:14px"><input id="caturl" class="gsearch" style="flex:1;max-width:520px" placeholder="Ajouter un modèle : lien Thingiverse, Printables ou MakerWorld"><button class="btn" type="submit">Ajouter</button></form>
     ${list.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${list.map(i => `<div class="card" style="padding:0;overflow:hidden;display:flex;flex-direction:column">
       ${i.has_image || i.image ? `<a href="${esc(i.url)}" target="_blank" rel="noopener"><img src="${i.has_image ? `/api/catalogue/${i.id}/image` : esc(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--code)" onerror="this.style.display='none'"></a>` : ''}
       <div style="padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1">
         <b>${esc(i.name_fr || i.title)}</b>${i.name_fr ? `<span class="mut" style="font-size:12px">${esc(i.title)}</span>` : ''}
-        <span style="font-size:12px"><a href="${esc(i.author_url || '#')}" target="_blank" rel="noopener">${esc(i.author || '?')}</a>${i.likes != null ? ' · ♥ ' + fmt(i.likes) : ''}${i.downloads != null ? ' · ⬇ ' + fmt(i.downloads) : ''}</span>
+        <span style="font-size:12px"><span class="mut">${esc(CAT_SRC[i.source] || i.source)} ·</span> <a href="${esc(i.author_url || '#')}" target="_blank" rel="noopener">${esc(i.author || '?')}</a>${i.likes != null ? ' · ♥ ' + fmt(i.likes) : ''}${i.downloads != null ? ' · ⬇ ' + fmt(i.downloads) : ''}</span>
         <span><span class="tag ${VERD[i.verdict]?.[1] || ''}">${VERD[i.verdict]?.[0] || esc(i.verdict)}</span> <span class="mut" style="font-size:12px">${esc(i.licence || '')}</span></span>
         ${i.remix_of ? `<span class="mut" style="font-size:12px">Remix de : ${esc(i.remix_of)}</span>` : ''}
         ${i.pitch ? `<span style="font-size:13px">${esc(i.pitch)}</span>` : ''}

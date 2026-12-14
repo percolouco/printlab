@@ -2336,7 +2336,7 @@ window.PL_EN = {
 "Aucun produit validé pour l'instant.": "No approved product yet.",
 "Pas encore découpé.": "Not sliced yet.",
 "Pas encore téléchargés.": "Not downloaded yet.",
-"Ajouter un modèle : lien Thingiverse (thing:12345)": "Add a model: Thingiverse link (thing:12345)",
+"Ajouter un modèle : lien Thingiverse, Printables ou MakerWorld": "Add a model: Thingiverse, Printables or MakerWorld link",
 "Réglages enregistrés": "Settings saved",
 "Prix recalculés": "Prices recomputed",
 "Découpe lancée": "Slicing started",
@@ -2346,4 +2346,6 @@ window.PL_EN = {
 "Statuts mis à jour": "Statuses updated",
 "Validé : traitement en cours": "Approved: processing",
 "Propositions de modèles, fiches produit, prix de revient": "Model proposals, products, cost price",
+"Session {} absente ou expirée : réexporte les cookies du site (cookies.txt) pour télécharger ses fichiers.": "{} session missing or expired: re-export the site cookies (cookies.txt) to download its files.",
+"Colle le lien d'un modèle Thingiverse, Printables ou MakerWorld": "Paste a Thingiverse, Printables or MakerWorld model link",
 };
