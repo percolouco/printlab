@@ -18,7 +18,7 @@ from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.staticfiles import StaticFiles
 from itsdangerous import BadSignature, URLSafeTimedSerializer
 
-from . import db, eta, images, invoices, macros, modelsearch, notify, rfid, rfid_writer, workshop
+from . import catalogue, db, eta, images, invoices, macros, modelsearch, notify, rfid, rfid_writer, workshop
 from .backups import Backups
 from .boxheat import BoxHeat
 from .gfiles import GFiles
@@ -59,6 +59,7 @@ app = FastAPI(title="PrintLab", docs_url=None, redoc_url=None)
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 signer = URLSafeTimedSerializer(SECRET_KEY, salt="session")
 DB = db.init()
+catalogue.conn().close()   # crée la table du catalogue
 _fails = {}
 
 
@@ -250,12 +251,12 @@ LEFT JOIN slot_map sm ON sm.spool_id=s.id
 
 
 ALERT_KINDS = ("print_done", "print_failed", "paused", "runout", "low", "relay_end")
-MENU_KEYS = ("printer", "box", "spools", "invoices", "models", "slicer", "workshop")
+MENU_KEYS = ("printer", "box", "spools", "invoices", "models", "catalogue", "slicer", "workshop")
 SETTING_DEFAULTS = {"currency": "EUR", "round_prices": False, "base_url": "", "low_threshold": 100, "moonraker_url": "", "spoolman_url": "", "auto_deduct": True,
                     "extra_fields_spool": [], "extra_fields_filament": [], "extra_fields_vendor": [], "materials": [], "hidden_menus": [],
                     "rfid_writer": "", "rfid_autolink": True, "printer_write": False,
                     "notify_services": [], "ha_alerts": True, "alerts": {"print_done": True, "print_failed": True, "paused": True, "runout": True, "low": True, "relay_end": True},
-                    "elec_cost_entity": "", "elec_energy_entities": []}
+                    "elec_cost_entity": "", "elec_energy_entities": [], "catalogue_cost": {}}
 
 
 def get_settings():
@@ -319,6 +320,10 @@ def settings_put(body: dict = Body(...)):
             v = bool(v)
         if k == "alerts":
             v = {a: bool((v or {}).get(a, True)) for a in ALERT_KINDS}
+        if k == "catalogue_cost":
+            d = catalogue.COST_DEFAULTS
+            v = {a: (None if b in (None, "") else float(b)) for a, b in (v or {}).items() if a in d and a != "default_kg"} | \
+                ({"default_kg": {str(m).upper(): float(x) for m, x in (v.get("default_kg") or {}).items()}} if isinstance((v or {}).get("default_kg"), dict) else {})
         if k == "materials":
             v = sorted({str(x).strip().upper() for x in (v or []) if str(x).strip()})
         DB.execute("INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", (k, json.dumps(v)))
@@ -1432,9 +1437,224 @@ def search_thingiverse(q: str, limit: int = 24):
     if not q:
         return []
     try:
-        return modelsearch.thingiverse(q, tok, min(max(limit, 1), 48))
+        return catalogue.tv_search(q, min(max(limit, 1), 48))
     except Exception as e:
         raise HTTPException(502, f"Thingiverse ne répond pas : {type(e).__name__}")
+
+
+# ---------- Catalogue de la boutique (propositions → fiche WooCommerce, prix de revient), voir catalogue.py ----------
+
+CAT_JSON = ("files", "stats", "prices")
+_cat_cats = {"t": 0, "v": []}
+
+
+def _cat(r):
+    r = dict(r)
+    for k in CAT_JSON:
+        r[k] = json.loads(r[k]) if r.get(k) else None
+    r["has_image"] = (catalogue.DATA / str(r["id"]) / "image.jpg").exists()
+    return r
+
+
+def _cat_item(iid):
+    r = row("SELECT * FROM cat_items WHERE id=?", (iid,))
+    if not r:
+        raise HTTPException(404, "Proposition introuvable")
+    return _cat(r)
+
+
+@app.get("/api/catalogue")
+def cat_list(status: str = ""):
+    sts = [x for x in status.split(",") if x]
+    sql = "SELECT * FROM cat_items" + (f" WHERE status IN ({','.join('?' * len(sts))})" if sts else "") + " ORDER BY proposed_at DESC, id DESC"
+    return [_cat(r) for r in rows(sql, sts)]
+
+
+@app.get("/api/catalogue/meta")
+def cat_meta():
+    p = catalogue.cost_params(get_settings()["catalogue_cost"])
+    kg, stock = catalogue.material_prices(p)
+    if time.time() - _cat_cats["t"] > 600:
+        try:
+            _cat_cats["v"], _cat_cats["t"] = catalogue.woo_categories(), time.time()
+        except Exception:
+            pass
+    counts = {r["status"]: r["n"] for r in rows("SELECT status, COUNT(*) n FROM cat_items GROUP BY status")}
+    return {"counts": counts, "categories": _cat_cats["v"], "params": p, "defaults": catalogue.COST_DEFAULTS,
+            "power": catalogue.measured_power(), "eur_kg": kg,
+            "stock": {m: {"spools": len(v), "grams": sum(x["rest"] for x in v), "colours": v} for m, v in stock.items()},
+            "woo_url": catalogue.WOO_URL, "flare": bool(catalogue.FLARE), "woo": bool(catalogue.WOO_KEY)}
+
+
+@app.post("/api/catalogue/propose")
+def cat_propose(body: dict = Body(...)):
+    m = re.search(r"thing:(\d+)", str(body.get("url") or "")) if body.get("url") else None
+    sid = str(body.get("source_id") or (m.group(1) if m else "")).strip()
+    if not sid.isdigit():
+        raise HTTPException(400, "Indique un lien Thingiverse (thing:12345) ou un identifiant")
+    try:
+        return catalogue.propose(body.get("source") or "thingiverse", sid, body.get("name_fr"), body.get("pitch"),
+                                 body.get("category_id"), body.get("decor"), body.get("note"))
+    except Exception as e:
+        raise HTTPException(502, f"Lecture du modèle impossible : {e}")
+
+
+@app.put("/api/catalogue/{iid}")
+def cat_edit(iid: int, body: dict = Body(...)):
+    it = _cat_item(iid)
+    upd = {}
+    for k in ("name_fr", "pitch", "note"):
+        if k in body:
+            upd[k] = (str(body[k] or "").strip() or None)
+    if "category_id" in body:
+        upd["category_id"] = int(body["category_id"]) if body["category_id"] else None
+    if "decor" in body:
+        upd["decor"] = int(bool(body["decor"]))
+    if "files_use" in body and it["files"]:
+        use = set(body["files_use"] or [])
+        upd["files"] = json.dumps([{**f, "use": f["name"] in use} for f in it["files"]])
+    if upd:
+        DB.execute(f"UPDATE cat_items SET {', '.join(k + '=?' for k in upd)} WHERE id=?", (*upd.values(), iid))
+        DB.commit()
+    return _cat_item(iid)
+
+
+def _cat_bg(fn, *a):
+    import threading
+    threading.Thread(target=fn, args=a, daemon=True).start()
+
+
+@app.post("/api/catalogue/{iid}/validate")
+def cat_validate(iid: int, body: dict = Body(default={})):
+    it = _cat_item(iid)
+    if it["status"] in ("processing",):
+        raise HTTPException(409, "Déjà en cours")
+    if body:
+        cat_edit(iid, body)
+    DB.execute("UPDATE cat_items SET status='processing', step='En attente', error=NULL WHERE id=?", (iid,))
+    DB.commit()
+    _cat_bg(catalogue.process, iid, get_settings()["catalogue_cost"], body.get("materials"))
+    return _cat_item(iid)
+
+
+@app.post("/api/catalogue/{iid}/reject")
+def cat_reject(iid: int, body: dict = Body(default={})):
+    _cat_item(iid)
+    DB.execute("UPDATE cat_items SET status='rejected', decided_at=?, note=COALESCE(?, note) WHERE id=?",
+               (catalogue.now(), (body or {}).get("note"), iid))
+    DB.commit()
+    return _cat_item(iid)
+
+
+@app.post("/api/catalogue/{iid}/restore")
+def cat_restore(iid: int):
+    _cat_item(iid)
+    DB.execute("UPDATE cat_items SET status='proposed', decided_at=NULL WHERE id=?", (iid,))
+    DB.commit()
+    return _cat_item(iid)
+
+
+def _cat_recalc(iid, cost, mats):
+    c = catalogue.conn()
+    try:
+        catalogue.run_slices(c, iid, cost, mats)
+        if row("SELECT wc_id FROM cat_items WHERE id=?", (iid,))["wc_id"]:
+            catalogue.woo_sync(c, iid, cost)
+        c.execute("UPDATE cat_items SET status=CASE WHEN wc_id IS NULL THEN 'error' ELSE 'draft' END, step=NULL WHERE id=?", (iid,))
+        c.commit()
+    except Exception as e:
+        c.execute("UPDATE cat_items SET status='error', step=NULL, error=? WHERE id=?", (f"{type(e).__name__}: {e}"[:600], iid))
+        c.commit()
+    finally:
+        c.close()
+
+
+@app.post("/api/catalogue/{iid}/reslice")
+def cat_reslice(iid: int, body: dict = Body(default={})):
+    it = _cat_item(iid)
+    if not it["files"]:
+        raise HTTPException(400, "Fichiers pas encore téléchargés : valide d'abord")
+    DB.execute("UPDATE cat_items SET status='processing', step='Découpe', error=NULL WHERE id=?", (iid,))
+    DB.commit()
+    _cat_bg(_cat_recalc, iid, get_settings()["catalogue_cost"], (body or {}).get("materials"))
+    return _cat_item(iid)
+
+
+@app.post("/api/catalogue/{iid}/reprice")
+def cat_reprice(iid: int):
+    """Recalcule les prix (réglages ou prix des bobines changés) sans redécouper, et met la fiche à jour."""
+    it = _cat_item(iid)
+    if not it["stats"]:
+        raise HTTPException(400, "Pas encore découpé")
+    cost = get_settings()["catalogue_cost"]
+    DB.execute("UPDATE cat_items SET prices=? WHERE id=?", (json.dumps(catalogue.compute_prices(it["stats"], catalogue.cost_params(cost))), iid))
+    DB.commit()
+    if it["wc_id"]:
+        c = catalogue.conn()
+        try:
+            catalogue.woo_sync(c, iid, cost)
+        finally:
+            c.close()
+    return _cat_item(iid)
+
+
+@app.post("/api/catalogue/{iid}/woo")
+def cat_woo(iid: int):
+    _cat_item(iid)
+    c = catalogue.conn()
+    try:
+        catalogue.woo_sync(c, iid, get_settings()["catalogue_cost"])
+        c.execute("UPDATE cat_items SET status='draft', error=NULL WHERE id=?", (iid,))
+        c.commit()
+    except Exception as e:
+        raise HTTPException(502, str(e))
+    finally:
+        c.close()
+    return _cat_item(iid)
+
+
+@app.post("/api/catalogue/woo-status")
+def cat_woo_status():
+    c = catalogue.conn()
+    try:
+        catalogue.woo_refresh_status(c)
+    except Exception as e:
+        raise HTTPException(502, str(e))
+    finally:
+        c.close()
+    return {"ok": True}
+
+
+@app.get("/api/catalogue/{iid}/image")
+def cat_image(iid: int):
+    f = catalogue.DATA / str(iid) / "image.jpg"
+    if not f.exists():
+        raise HTTPException(404)
+    return FileResponse(f, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+
+@app.get("/api/catalogue/{iid}/files/{name}")
+def cat_file(iid: int, name: str):
+    d = (catalogue.DATA / str(iid)).resolve()
+    f = (d / ("files/" + name if not name.startswith("licence-") else name)).resolve()
+    if d not in f.parents or not f.is_file():
+        raise HTTPException(404)
+    return FileResponse(f, filename=f.name)
+
+
+@app.get("/api/catalogue/{iid}/proofs")
+def cat_proofs(iid: int):
+    d = catalogue.DATA / str(iid)
+    return sorted([p.name for p in d.glob("licence-*.json")], reverse=True) if d.exists() else []
+
+
+@app.post("/api/catalogue/simulate")
+def cat_simulate(body: dict = Body(...)):
+    p = catalogue.cost_params({**get_settings()["catalogue_cost"], **(body.get("params") or {})})
+    kg, _ = catalogue.material_prices(p)
+    m = str(body.get("material") or "PLA").upper()
+    return {"material": m, "eur_kg": kg.get(m, 22),
+            **catalogue.price_for(float(body.get("g") or 0), float(body.get("h") or 0), kg.get(m, 22), p, catalogue.measured_power())}
 
 
 # ---------- Sauvegardes des fichiers de l'imprimante (lecture seule côté imprimante, voir backups.py) ----------

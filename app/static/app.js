@@ -150,7 +150,7 @@ if (PWA) {
 }
 // Menus masquables (réglage « hidden_menus », copie locale pour éviter le clignotement au chargement)
 const MENUS = [['printer', 'Imprimante', 'Fichiers à imprimer, impressions, sauvegardes'], ['box', 'Box', 'QIDI Box'], ['spools', 'Filaments', 'Bobines, filaments, marques'],
-  ['invoices', 'Factures', 'Import des factures'], ['models', 'Modèles 3D', 'Recherche de modèles'], ['slicer', 'Slicer', 'Découpe et envoi à l\'imprimante'],
+  ['invoices', 'Factures', 'Import des factures'], ['models', 'Modèles 3D', 'Recherche de modèles'], ['catalogue', 'Boutique', 'Propositions de modèles, fiches produit, prix de revient'], ['slicer', 'Slicer', 'Découpe et envoi à l\'imprimante'],
   ['workshop', 'Atelier', 'Entretien, firmware, santé de la machine, mods']];
 function applyMenus(list) {
   const h = new Set(list || []);
@@ -1961,3 +1961,164 @@ routes.models = async (el, rest) => {
   $('#msf').onsubmit = e => { e.preventDefault(); run(); };
   if (q0) run(); else $('#msq').focus();
 };
+
+// ---------- Boutique : propositions → fiche produit WooCommerce, prix de revient (voir app/catalogue.py) ----------
+const CAT_TABS = [['proposed', 'À trier'], ['products', 'Produits'], ['rejected', 'Refusés'], ['price', 'Calcul du prix']];
+const CAT_ST = {proposed: ['À trier', ''], processing: ['En cours…', 'warn'], draft: ['Fiche créée', 'ok'], error: ['Erreur', 'bad'], rejected: ['Refusé', '']};
+const WC_ST = {draft: 'brouillon', publish: 'en vente', pending: 'en attente de relecture', private: 'privé'};
+const VERD = {OUI: ['Revente permise', 'ok'], NON: ['Non commercial', 'bad'], A_VERIFIER: ['À vérifier', 'warn']};
+const hm = h => h == null ? '–' : `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+let _catTimer;
+routes.catalogue = async (el, rest) => {
+  clearTimeout(_catTimer);
+  const tab = rest[0] || 'proposed';
+  const meta = await api('/catalogue/meta');
+  const n = meta.counts || {};
+  const head = `<h1>Boutique</h1>
+  <p class="mut">Les modèles proposés chaque soir arrivent ici. <b>Valider</b> revérifie la licence (preuve datée conservée), télécharge les fichiers, les découpe avec Orca pour chaque matière en stock et crée la fiche produit en <b>brouillon</b> dans la boutique, avec le crédit de l'auteur. Tu relis et publies toi-même. Rien n'est envoyé à l'imprimante.</p>
+  ${!meta.woo || !meta.flare ? `<p class="err">${!meta.woo ? 'WooCommerce non configuré (WOO_URL, WOO_KEY, WOO_SECRET). ' : ''}${!meta.flare ? 'FlareSolverr non configuré (FLARESOLVERR_URL) : Thingiverse bloque les requêtes du serveur.' : ''}</p>` : ''}
+  <div class="seg" style="margin-bottom:14px">${CAT_TABS.map(([k, l]) => {
+    const c = k === 'proposed' ? n.proposed : k === 'products' ? (n.draft || 0) + (n.processing || 0) + (n.error || 0) : k === 'rejected' ? n.rejected : null;
+    return `<button type="button" class="${tab === k ? 'on' : ''}" data-ct="${k}">${l}${c ? ` (${c})` : ''}</button>`; }).join('')}</div><div id="catb"></div>`;
+  el.innerHTML = head;
+  el.querySelectorAll('[data-ct]').forEach(b => b.onclick = () => location.hash = '#/catalogue/' + b.dataset.ct);
+  const box = $('#catb');
+  if (tab === 'price') return catPrice(box, meta);
+  if (tab === 'products' && rest[1]) return catProduct(box, meta, +rest[1]);
+  const st = tab === 'products' ? 'processing,draft,error' : tab;
+  const list = await api('/catalogue?status=' + st);
+  const catName = id => (meta.categories.find(c => c.id === id) || {}).name;
+  if (tab === 'proposed') {
+    box.innerHTML = `<form id="catadd" class="bar" style="margin-bottom:14px"><input id="caturl" class="gsearch" style="flex:1;max-width:520px" placeholder="Ajouter un modèle : lien Thingiverse (thing:12345)"><button class="btn" type="submit">Ajouter</button></form>
+    ${list.length ? `<div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(260px,1fr))">${list.map(i => `<div class="card" style="padding:0;overflow:hidden;display:flex;flex-direction:column">
+      ${i.has_image || i.image ? `<a href="${esc(i.url)}" target="_blank" rel="noopener"><img src="${i.has_image ? `/api/catalogue/${i.id}/image` : esc(i.image)}" alt="" loading="lazy" referrerpolicy="no-referrer" style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block;background:var(--code)" onerror="this.style.display='none'"></a>` : ''}
+      <div style="padding:10px 12px;display:flex;flex-direction:column;gap:6px;flex:1">
+        <b>${esc(i.name_fr || i.title)}</b>${i.name_fr ? `<span class="mut" style="font-size:12px">${esc(i.title)}</span>` : ''}
+        <span style="font-size:12px"><a href="${esc(i.author_url || '#')}" target="_blank" rel="noopener">${esc(i.author || '?')}</a>${i.likes != null ? ' · ♥ ' + fmt(i.likes) : ''}${i.downloads != null ? ' · ⬇ ' + fmt(i.downloads) : ''}</span>
+        <span><span class="tag ${VERD[i.verdict]?.[1] || ''}">${VERD[i.verdict]?.[0] || esc(i.verdict)}</span> <span class="mut" style="font-size:12px">${esc(i.licence || '')}</span></span>
+        ${i.remix_of ? `<span class="mut" style="font-size:12px">Remix de : ${esc(i.remix_of)}</span>` : ''}
+        ${i.pitch ? `<span style="font-size:13px">${esc(i.pitch)}</span>` : ''}
+        ${i.category_id ? `<span class="mut" style="font-size:12px">Catégorie : ${esc(catName(i.category_id) || i.category_id)}</span>` : ''}
+        <span style="flex:1"></span>
+        <div class="bar" style="gap:6px"><button class="btn primary sm" data-val="${i.id}">Valider…</button><button class="btn sm" data-rej="${i.id}">Refuser</button><a class="btn sm" href="${esc(i.url)}" target="_blank" rel="noopener">Voir ↗</a></div>
+      </div></div>`).join('')}</div>` : '<p class="mut">Rien à trier pour l\'instant. La veille du soir déposera ses propositions ici.</p>'}`;
+    $('#catadd').onsubmit = e => { e.preventDefault(); const u = $('#caturl').value.trim(); if (u) act(async () => { await api('/catalogue/propose', {method: 'POST', body: {url: u, source_id: /^\d+$/.test(u) ? u : undefined}}); route(); }, 'Modèle ajouté'); };
+    box.querySelectorAll('[data-rej]').forEach(b => b.onclick = () => act(async () => { await api(`/catalogue/${b.dataset.rej}/reject`, {method: 'POST', body: {}}); route(); }, 'Refusé'));
+    box.querySelectorAll('[data-val]').forEach(b => b.onclick = () => catValidate(list.find(i => i.id === +b.dataset.val), meta));
+    return;
+  }
+  if (tab === 'rejected') {
+    box.innerHTML = `<div class="card tw"><table><thead><tr><th>Modèle</th><th>Auteur</th><th>Licence</th><th>Refusé le</th><th></th></tr></thead><tbody>
+    ${list.map(i => `<tr><td><a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.name_fr || i.title)}</a></td><td>${esc(i.author || '')}</td>
+      <td><span class="tag ${VERD[i.verdict]?.[1] || ''}">${VERD[i.verdict]?.[0] || ''}</span></td><td>${i.decided_at ? new Date(i.decided_at).toLocaleDateString(PL_LOCALE) : 'auto (licence)'}</td>
+      <td class="r"><button class="btn sm" data-res="${i.id}">Remettre à trier</button></td></tr>`).join('') || '<tr><td colspan="5" class="mut">Aucun.</td></tr>'}</tbody></table></div>`;
+    box.querySelectorAll('[data-res]').forEach(b => b.onclick = () => act(async () => { await api(`/catalogue/${b.dataset.res}/restore`, {method: 'POST'}); route(); }, 'Remis à trier'));
+    return;
+  }
+  // produits
+  box.innerHTML = `<div class="bar" style="margin-bottom:10px"><button class="btn sm" id="wcst">Relire les statuts dans la boutique</button></div>
+  <div class="card tw"><table><thead><tr><th></th><th>Produit</th><th>État</th><th class="r">Poids PLA</th><th class="r">Temps PLA</th><th class="r">Prix PLA</th><th>Fiche</th></tr></thead><tbody>
+  ${list.map(i => { const p = (i.prices || {}).PLA || Object.values(i.prices || {})[0];
+    return `<tr class="trow" data-pr="${i.id}"><td style="width:54px">${i.has_image ? `<img src="/api/catalogue/${i.id}/image" alt="" style="width:46px;height:46px;object-fit:cover;border-radius:4px">` : ''}</td>
+    <td><b>${esc(i.name_fr || i.title)}</b><br><span class="mut" style="font-size:12px">${esc(i.author || '')} · ${esc(i.licence || '')}</span></td>
+    <td><span class="tag ${CAT_ST[i.status]?.[1] || ''}">${CAT_ST[i.status]?.[0] || esc(i.status)}</span>${i.step ? `<br><span class="mut" style="font-size:12px">${esc(i.step)}</span>` : ''}${i.error ? `<br><span class="err" style="font-size:12px">${esc(i.error)}</span>` : ''}</td>
+    <td class="r">${p ? fmt(p.g, 0) + ' g' : '–'}</td><td class="r">${p ? hm(p.h) : '–'}</td><td class="r">${p ? eur(p.ttc) : '–'}</td>
+    <td>${i.wc_id ? `<span class="tag ${i.wc_status === 'publish' ? 'ok' : ''}">${WC_ST[i.wc_status] || esc(i.wc_status || '')}</span>` : '–'}</td></tr>`; }).join('') || '<tr><td colspan="7" class="mut">Aucun produit validé pour l\'instant.</td></tr>'}</tbody></table></div>`;
+  box.querySelectorAll('[data-pr]').forEach(tr => tr.onclick = () => location.hash = '#/catalogue/products/' + tr.dataset.pr);
+  $('#wcst').onclick = () => act(async () => { await api('/catalogue/woo-status', {method: 'POST'}); route(); }, 'Statuts mis à jour');
+  if (list.some(i => i.status === 'processing')) _catTimer = setTimeout(() => { if (location.hash.startsWith('#/catalogue/products')) route(); }, 4000);
+};
+
+function catCatOpts(meta, sel) {
+  const top = meta.categories.filter(c => !c.parent);
+  return '<option value="">— à choisir —</option>' + top.map(t => `<option value="${t.id}" ${sel === t.id ? 'selected' : ''}>${esc(t.name)}</option>` +
+    meta.categories.filter(c => c.parent === t.id).map(c => `<option value="${c.id}" ${sel === c.id ? 'selected' : ''}>&nbsp;&nbsp;↳ ${esc(c.name)}</option>`).join('')).join('');
+}
+
+function catValidate(i, meta) {
+  const mats = Object.entries(meta.stock).filter(([, v]) => v.grams > 150).map(([m]) => m).sort();
+  const def = ['PLA', 'PETG', 'ABS', 'ASA', 'PLA+'];
+  modal(`<h2>Valider « ${esc(i.name_fr || i.title)} »</h2>
+  ${i.verdict !== 'OUI' ? `<p class="err">Licence : ${esc(VERD[i.verdict]?.[0] || i.verdict)} (${esc(i.licence || '?')})${i.remix_of ? ' — remix de ' + esc(i.remix_of) : ''}. Vérifie avant de vendre.</p>` : ''}
+  <label class="fl">Nom du produit<input id="cvn" value="${esc(i.name_fr || i.title)}"></label>
+  <label class="fl">Phrase d'accroche (description)<textarea id="cvp" rows="3">${esc(i.pitch || '')}</textarea></label>
+  <label class="fl">Catégorie<select id="cvc">${catCatOpts(meta, i.category_id)}</select></label>
+  <label class="fl"><span><input type="checkbox" id="cvd" ${i.decor ? 'checked' : ''}> Objet qui pourrait passer pour un jouet : ajouter « objet décoratif, ce n'est pas un jouet »</span></label>
+  <div class="fl">Matières à découper (en stock)<div class="chips" id="cvm" style="margin-top:6px">${mats.map(m => `<button type="button" class="chip ${def.includes(m) ? 'on' : ''}" data-m="${esc(m)}">${esc(m)} <span class="mut">${fmt(meta.stock[m].grams / 1000, 1)} kg</span></button>`).join('')}</div></div>
+  <div class="bar" style="justify-content:flex-end;margin-top:14px"><button class="btn" onclick="closeModal()">Annuler</button><button class="btn primary" id="cvgo">Valider et créer la fiche</button></div>`);
+  $('#cvm').querySelectorAll('.chip').forEach(c => c.onclick = () => c.classList.toggle('on'));
+  $('#cvgo').onclick = () => act(async () => {
+    await api(`/catalogue/${i.id}/validate`, {method: 'POST', body: {name_fr: $('#cvn').value, pitch: $('#cvp').value, category_id: $('#cvc').value || null,
+      decor: $('#cvd').checked, materials: [...$('#cvm').querySelectorAll('.chip.on')].map(c => c.dataset.m)}});
+    closeModal(); location.hash = '#/catalogue/products/' + i.id; }, 'Validé : traitement en cours');
+}
+
+async function catProduct(box, meta, id) {
+  const [i, proofs] = await Promise.all([api('/catalogue?status=').then(l => l.find(x => x.id === id)), api(`/catalogue/${id}/proofs`)]);
+  if (!i) { box.innerHTML = '<p class="err">Produit introuvable.</p>'; return; }
+  const pr = i.prices || {};
+  const wcAdmin = i.wc_id ? `${meta.woo_url}/wp-admin/post.php?post=${i.wc_id}&action=edit` : null;
+  const PART = {matiere: 'Matière', electricite: 'Électricité', usure: 'Usure machine', main_oeuvre: 'Main-d\'œuvre', consommables: 'Consommables + emballage'};
+  box.innerHTML = `<p><a href="#/catalogue/products">← Produits</a></p>
+  <div class="grid two"><div class="card">
+    ${i.has_image ? `<img src="/api/catalogue/${id}/image" alt="" style="width:100%;max-height:260px;object-fit:cover;border-radius:6px">` : ''}
+    <h2>${esc(i.name_fr || i.title)}</h2>
+    <p><span class="tag ${CAT_ST[i.status]?.[1] || ''}">${CAT_ST[i.status]?.[0] || esc(i.status)}</span> ${i.step ? esc(i.step) : ''}</p>
+    ${i.error ? `<p class="err">${esc(i.error)}</p>` : ''}
+    <p>Modèle : <a href="${esc(i.url)}" target="_blank" rel="noopener">${esc(i.title)}</a> par <a href="${esc(i.author_url || '#')}" target="_blank" rel="noopener">${esc(i.author || '?')}</a><br>
+    Licence : <span class="tag ${VERD[i.verdict]?.[1] || ''}">${VERD[i.verdict]?.[0] || ''}</span> ${esc(i.licence || '')}${i.remix_of ? `<br><span class="mut">Remix de ${esc(i.remix_of)}</span>` : ''}</p>
+    ${proofs.length ? `<p class="mut" style="font-size:12px">Preuves de licence : ${proofs.map(p => `<a href="/api/catalogue/${id}/files/${encodeURIComponent(p)}">${esc(p.slice(8, 23))}</a>`).join(' · ')}</p>` : ''}
+    <p>Fiche boutique : ${wcAdmin ? `<a href="${esc(wcAdmin)}" target="_blank" rel="noopener">ouvrir dans WooCommerce ↗</a> <span class="tag ${i.wc_status === 'publish' ? 'ok' : ''}">${WC_ST[i.wc_status] || esc(i.wc_status || '')}</span>` : '<span class="mut">pas encore créée</span>'}</p>
+    <div class="bar" style="gap:6px;flex-wrap:wrap">
+      <button class="btn sm" id="cpre">Recalculer les prix</button><button class="btn sm" id="cpsl">Redécouper</button>
+      <button class="btn sm" id="cpwc">${i.wc_id ? 'Mettre à jour la fiche' : 'Créer la fiche'}</button></div>
+  </div><div class="card"><h2>Fichiers de production</h2>
+    <p class="mut" style="font-size:12px">Conservés dans PrintLab : tu pourras toujours réimprimer ce que tu vends. Décoche une pièce pour l'exclure du calcul (variante, pièce optionnelle), puis « Redécouper ».</p>
+    ${(i.files || []).map(f => `<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" data-fu="${esc(f.name)}" ${f.use !== false ? 'checked' : ''}>
+      <a href="/api/catalogue/${id}/files/${encodeURIComponent(f.name)}">${esc(f.name)}</a><span class="mut" style="font-size:12px">${fmt(f.size / 1024, 0)} Ko</span></label>`).join('') || '<p class="mut">Pas encore téléchargés.</p>'}
+  </div></div>
+  <div class="card" style="margin-top:14px"><h2>Prix par matière</h2>
+  ${Object.keys(pr).length ? `<div class="tw"><table><thead><tr><th>Matière</th><th class="r">Poids</th><th class="r">Temps</th><th class="r">€/kg</th>${Object.values(PART).map(l => `<th class="r">${l}</th>`).join('')}<th class="r">Coût (échecs inclus)</th><th class="r">Prix TTC</th><th class="r">Marge nette</th></tr></thead><tbody>
+    ${Object.entries(pr).map(([m, p]) => `<tr><td><b>${esc(m)}</b></td><td class="r">${fmt(p.g, 0)} g</td><td class="r">${hm(p.h)}</td><td class="r">${eur(p.eur_kg)}</td>
+      ${Object.keys(PART).map(k => `<td class="r">${eur(p.parts[k])}</td>`).join('')}<td class="r">${eur(p.cost)}</td><td class="r"><b>${eur(p.ttc)}</b></td><td class="r">${eur(p.margin_eur)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="mut" style="font-size:12px">Le prix de la fiche est celui du PLA (ou de la première matière). Découpe avec les réglages par défaut d'Orca (0,20 mm, sans supports) : si le modèle demande des supports, ouvre-le dans le Slicer et ajuste.</p>` : '<p class="mut">Pas encore découpé.</p>'}</div>`;
+  const ids = () => [...box.querySelectorAll('[data-fu]')].filter(c => c.checked).map(c => c.dataset.fu);
+  box.querySelectorAll('[data-fu]').forEach(c => c.onchange = () => act(() => api('/catalogue/' + id, {method: 'PUT', body: {files_use: ids()}}), 'Enregistré'));
+  $('#cpre').onclick = () => act(async () => { await api(`/catalogue/${id}/reprice`, {method: 'POST'}); route(); }, 'Prix recalculés');
+  $('#cpsl').onclick = () => act(async () => { await api(`/catalogue/${id}/reslice`, {method: 'POST', body: {materials: Object.keys(pr).length ? Object.keys(pr) : undefined}}); route(); }, 'Découpe lancée');
+  $('#cpwc').onclick = () => act(async () => { await api(`/catalogue/${id}/woo`, {method: 'POST'}); route(); }, 'Fiche à jour');
+  if (i.status === 'processing') _catTimer = setTimeout(() => { if (location.hash === '#/catalogue/products/' + id) route(); }, 3000);
+}
+
+function catPrice(box, meta) {
+  const p = meta.params, pw = meta.power;
+  const F = [['markup', 'Marge (multiplicateur du coût)', 'ex. 2,5 = prix HT = coût × 2,5'], ['markup_labour', 'Marge aussi sur ton temps (0 = non, 1 = oui)', '0 : ton temps est payé au taux horaire, la marge porte sur la matière, la machine et l\'emballage'], ['hourly', 'Ton taux horaire (€/h)', ''],
+    ['prep_min', 'Préparation (min)', 'découpe, plateau, lancement'], ['post_min', 'Finition (min)', 'retrait, supports, contrôle'], ['pack_min', 'Emballage (min)', ''],
+    ['wear_h', 'Usure machine (€/h)', 'amortissement + pièces d\'usure'], ['kwh_price', 'Prix du kWh (€)', `vide = mesuré : ${pw.kwh_price != null ? fmt(pw.kwh_price, 4) + ' €' : 'pas de mesure'}`],
+    ['printer_kw', 'Puissance moyenne (kW)', `vide = mesurée : ${pw.kw != null ? fmt(pw.kw, 3) + ' kW sur ' + fmt(pw.hours, 0) + ' h d\'impression' : 'pas de mesure'}`],
+    ['purge_pct', 'Purge / pertes matière (%)', ''], ['fail_pct', 'Taux d\'échec (%)', ''], ['consumables', 'Consommables par pièce (€)', ''],
+    ['packaging', 'Emballage par colis (€)', ''], ['packaging_g', 'Poids de l\'emballage (g)', 'ajouté au poids d\'expédition'], ['vat_pct', 'TVA (%)', ''],
+    ['stripe_pct', 'Commission Stripe (%)', ''], ['stripe_fixed', 'Commission Stripe fixe (€)', ''], ['round_to', 'Arrondi des centimes', '0,90 → 12,90 €']];
+  box.innerHTML = `<div class="grid two"><div class="card"><h2>Réglages du calcul</h2>
+    <p class="mut" style="font-size:12px">Méthode de la feuille de devis de CNC Kitchen (github.com/CNCKitchen/3D-Printing-costs) : matière + électricité + usure + temps passé + consommables, majorés du taux d'échec, × marge, + TVA, + frais Stripe répercutés.</p>
+    <div class="fgrid">${F.map(([k, l, h]) => `<label class="fl">${l}<input type="number" step="any" data-k="${k}" value="${meta.params[k] ?? ''}" placeholder="${h && h.startsWith('vide') ? 'mesuré' : ''}">${h ? `<span class="mut" style="font-size:12px">${h}</span>` : ''}</label>`).join('')}</div>
+    <button class="btn primary" id="cpsave">Enregistrer</button></div>
+  <div class="card"><h2>Matières (€/kg)</h2><p class="mut" style="font-size:12px">Moyenne de ce que tu as payé tes bobines actives (prix ÷ poids) ; sinon prix par défaut.</p>
+    <div class="tw"><table><thead><tr><th>Matière</th><th class="r">€/kg</th><th class="r">En stock</th></tr></thead><tbody>
+    ${Object.entries(meta.eur_kg).sort().map(([m, v]) => `<tr><td>${esc(m)}</td><td class="r">${eur(v)}</td><td class="r">${meta.stock[m] ? fmt(meta.stock[m].grams / 1000, 1) + ' kg · ' + meta.stock[m].spools + ' bob.' : '–'}</td></tr>`).join('')}</tbody></table></div>
+    <h2 style="margin-top:18px">Simulateur</h2>
+    <div class="bar" style="gap:6px;flex-wrap:wrap"><select id="sm">${Object.keys(meta.eur_kg).sort().map(m => `<option ${m === 'PLA' ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select>
+      <input id="sg" type="number" value="50" style="width:90px"> g <input id="sh" type="number" step="0.1" value="2" style="width:80px"> h <button class="btn sm" id="sgo">Calculer</button></div>
+    <div id="sres" style="margin-top:10px"></div></div></div>`;
+  $('#cpsave').onclick = () => act(async () => {
+    const v = {}; box.querySelectorAll('[data-k]').forEach(i => v[i.dataset.k] = i.value === '' ? null : +i.value);
+    await api('/settings', {method: 'PUT', body: {catalogue_cost: v}}); route(); }, 'Réglages enregistrés');
+  $('#sgo').onclick = async () => {
+    const r = await api('/catalogue/simulate', {method: 'POST', body: {material: $('#sm').value, g: +$('#sg').value, h: +$('#sh').value}});
+    const PL = {matiere: 'Matière', electricite: 'Électricité', usure: 'Usure machine', main_oeuvre: 'Ton temps', consommables: 'Consommables + emballage'};
+    $('#sres').innerHTML = `<table><tbody>${Object.entries(r.parts).map(([k, v]) => `<tr><td>${PL[k] || esc(k)}</td><td class="r">${eur(v)}</td></tr>`).join('')}
+      <tr><td>Coût, échecs inclus</td><td class="r">${eur(r.cost)}</td></tr><tr><td>Prix HT (× marge)</td><td class="r">${eur(r.ht)}</td></tr>
+      <tr><td><b>Prix TTC conseillé</b></td><td class="r"><b>${eur(r.ttc)}</b></td></tr><tr><td>Marge nette (après coût, TVA et Stripe)</td><td class="r">${eur(r.margin_eur)}</td></tr></tbody></table>`;
+  };
+  $('#sgo').click();
+}

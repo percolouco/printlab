@@ -81,6 +81,19 @@ L'interface existe en **français et en anglais** (choix dans **Paramètres → 
 - Dépose une **facture PDF** : PrintLab la lit (lecture automatique des factures Bambu Lab, saisie guidée pour les autres),
   propose les bobines à créer avec le **prix réellement payé** (remises et livraison réparties), puis les intègre au stock après validation.
 
+### 🛒 Boutique (WooCommerce)
+- **Propositions de modèles** à trier (Valider / Refuser), ajoutées par lien Thingiverse ou par l'API (`POST /api/catalogue/propose`).
+  La licence est lue à l'arrivée : clause non commerciale ou remix d'un modèle non commercial = refus automatique.
+- **Valider** revérifie la licence et en garde une **preuve datée** (JSON + empreinte SHA-256), télécharge les fichiers,
+  les **découpe avec Orca** pour chaque matière choisie (grammes et temps réels) et crée la **fiche produit en brouillon**
+  dans WooCommerce : photo, catégorie, prix, poids d'expédition, crédit de l'auteur et de la licence.
+- **Prix de revient** selon la méthode de la feuille de devis de [CNC Kitchen](https://github.com/CNCKitchen/3D-Printing-costs) :
+  matière (prix réellement payé de tes bobines), électricité (consommation mesurée par Home Assistant), usure, temps passé,
+  consommables, emballage, taux d'échec, marge, TVA et commission Stripe. Simulateur intégré.
+- **Fichiers de production** conservés dans PrintLab : tu peux toujours réimprimer ce que tu vends.
+- Thingiverse est protégé par Cloudflare : PrintLab imite l'empreinte TLS de Chrome (curl_cffi) et peut s'appuyer sur
+  [FlareSolverr](https://github.com/FlareSolverr/FlareSolverr). Rien n'est envoyé à l'imprimante.
+
 ### 🖨️ Imprimante (Klipper / Moonraker)
 - **Vue en direct** de l'imprimante dessinée : températures de la buse, du plateau, du caisson, ventilateurs animés selon leur vitesse.
 - **Caméra** relayée par PrintLab (visible en HTTPS et hors de chez toi), bouton d'éclairage.
@@ -210,6 +223,9 @@ Exemple d'étiquettes Traefik :
 | `SPOOLMAN_URL` | non | Ancienne instance Spoolman, pour l'import. |
 | `HA_URL`, `HA_TOKEN` | non | Home Assistant : alertes et coût électrique des impressions. |
 | `THINGIVERSE_TOKEN` | non | Recherche Thingiverse dans PrintLab (jeton d'application gratuit). |
+| `WOO_URL`, `WOO_KEY`, `WOO_SECRET` | non | Boutique WooCommerce (clé API REST lecture/écriture) pour créer les fiches produit. |
+| `WP_USER`, `WP_APP_PASSWORD` | non | Mot de passe d'application WordPress, pour envoyer la photo du produit. |
+| `FLARESOLVERR_URL` | non | FlareSolverr (ex. `http://192.168.1.10:8191`), en secours si Cloudflare bloque Thingiverse. |
 | `FORWARDED_ALLOW_IPS` | non | Proxys de confiance pour les en-têtes `X-Forwarded-*` (défaut `127.0.0.1`). |
 | `DEFAULT_MACHINE` | non | Profil d'imprimante proposé par défaut dans le Slicer. |
 | `SLICE_CONCURRENCY`, `SLICE_TIMEOUT` | non | Découpes simultanées (défaut 2) et durée maximale d'une découpe en secondes (défaut 1800). |
@@ -382,6 +398,7 @@ En contribuant, tu acceptes que ta contribution soit publiée sous la licence AG
 - [three.js](https://threejs.org) et [three-mesh-bvh](https://github.com/gkjohnson/three-mesh-bvh) (MIT) : 3D dans le navigateur.
 - [manifold3d](https://github.com/elalish/manifold), [trimesh](https://github.com/mikedh/trimesh), [FastAPI](https://fastapi.tiangolo.com) et les autres dépendances listées dans `requirements.txt`.
 - Format des étiquettes RFID repris de BoxRFID (TinkerBarn).
+- [CNC Kitchen 3D-Printing-costs](https://github.com/CNCKitchen/3D-Printing-costs) (GPL-3.0) : méthode de calcul du prix de revient (formules reprises, pas le fichier).
 - [Valve Oil](https://github.com/thelegendtubaguy/valve-oil) (GPL-3.0, thelegendtubaguy) : micrologiciel de la QIDI Box et module Klipper
   qui permettent de lire les puces d'origine Bambu Lab. Non inclus dans PrintLab ; PrintLab utilise ce que la Box annonce.
 - Klipper, Moonraker, Fluidd et la communauté QIDI Max 4.

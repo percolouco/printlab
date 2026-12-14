@@ -517,3 +517,6 @@ main:has(> .sim){max-width:none}
 .macnote.gain{border-left-color:#3aa76d}.macnote.why{border-left-color:#e0a030}.macnote.check{border-left-color:#d9534f}.macnote.info{border-left-color:#2f86c9}
 .macpre{white-space:pre-wrap;font-size:12px;background:var(--line);padding:10px;border-radius:6px;max-height:420px;overflow:auto}
 @media(max-width:800px){.macg{grid-template-columns:minmax(0,1fr)}.macn{position:static;max-height:300px}}
+/* Boutique (catalogue) */
+.fl{display:flex;flex-direction:column;gap:3px;margin:8px 0;font-size:12px;color:var(--mut)}
+.fl input,.fl select,.fl textarea{width:100%;font:14px var(--f-body);color:var(--text)}.fl input[type=checkbox]{width:auto;margin-right:6px;accent-color:var(--pri)}

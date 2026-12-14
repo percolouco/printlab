@@ -6,6 +6,14 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- **Boutique** (menu Boutique) : propositions de modèles Thingiverse à valider ou refuser ; une validation revérifie la licence
+  (preuve datée), télécharge et conserve les fichiers, les découpe avec Orca pour chaque matière et crée la fiche produit en
+  brouillon dans WooCommerce (photo, prix, poids, crédit de l'auteur). Calcul du prix de revient (méthode CNC Kitchen) avec
+  le prix payé des bobines et la consommation électrique mesurée, réglages et simulateur.
+
+### Corrigé
+- Recherche Thingiverse : Cloudflare bloquait l'API depuis le serveur (empreinte TLS de Chrome via curl_cffi).
+
 - **Notifications Web Push**, envoyées directement par PrintLab sans Home Assistant : Paramètres → Alertes →
   « Notifications sur cet appareil » → Activer (iPhone : iOS 16.4 ou plus, PrintLab ouvert depuis l'écran d'accueil).
   Plusieurs appareils peuvent s'abonner. Un appareil désinstallé est retiré tout seul. Les canaux Home Assistant
