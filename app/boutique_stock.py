@@ -93,6 +93,7 @@ def offers():
         k = (mat, col)
         cat = BAMBU.get(str(r["code"] or "")) if r["vendor"] == "Bambu Lab" else None
         o = out.setdefault(k, {"matiere": mat, "base": base, "couleur": col, "hex": "#" + (r["color_hex"] or "888888")[:6], "rest": 0.0,
+                               "fid": r["id"],
                                "finish": fin, "vendor": r["vendor"], "code": r["code"] if cat else None,
                                "gamme": cat[0] if cat else f"{base} {r['finish'] or ''}".strip(),
                                "hexes": ["#" + h for h in cat[3]] if cat else ["#" + (r["color_hex"] or "888888")[:6]]})
@@ -241,15 +242,62 @@ def _chip_class(finish, gamme):
     return "basic"
 
 
+def _visuals(offs):
+    """Photo officielle de chaque couleur (celle de la fiche filament de PrintLab, prise sur la boutique du fabricant),
+    recadrée sans le logo RFID et envoyée une seule fois dans la médiathèque WordPress. Renvoie {fid: url}."""
+    import io
+    from PIL import Image
+    c = db.connect()
+    try:
+        r = c.execute("SELECT value FROM settings WHERE key='shop_visuals'").fetchone()
+        known = json.loads(r["value"]) if r and r["value"] else {}
+        out, changed = {}, False
+        for o in offs:
+            f = db.DATA_DIR / "images" / f"f{o['fid']}.jpg"
+            if not f.exists():
+                continue
+            key = f"v2:{o['fid']}:{int(f.stat().st_mtime)}"
+            if key not in known:
+                im = Image.open(f).convert("RGB")
+                w, h = im.size
+                from PIL import ImageDraw
+                d = ImageDraw.Draw(im)              # logos des coins (RFID, badge) effacés avec le fond voisin
+                for x0, x1, sx in ((0, int(w * .27), 3), (int(w * .73), w, w - 4)):
+                    d.rectangle((x0, 0, x1, int(h * .24)), fill=im.getpixel((sx, int(h * .26))))
+                side = int(min(w, h) * 0.84)            # le vase, sans le logo RFID en haut à gauche
+                left, top = (w - side) // 2, h - side - int(h * 0.02)
+                im = im.crop((left, top, left + side, top + side)).resize((360, 360), Image.LANCZOS)
+                tmp = db.DATA_DIR / "catalogue" / f"_visuel_{o['fid']}.jpg"
+                tmp.parent.mkdir(parents=True, exist_ok=True)
+                im.save(tmp, "JPEG", quality=86)
+                mid = catalogue.wp_media(tmp, f"couleur-{o['code'] or o['fid']}", f"{o['gamme']} {o['couleur']} — visuel Bambu Lab")
+                tmp.unlink(missing_ok=True)
+                m = httpx.get(catalogue.WOO_URL + f"/wp-json/wp/v2/media/{mid}", auth=(catalogue.WP_USER, catalogue.WP_PASS), timeout=30).json()
+                known[key] = m["source_url"]
+                changed = True
+            out[o["fid"]] = known[key]
+        if changed:
+            c.execute("INSERT OR REPLACE INTO settings(key, value) VALUES('shop_visuals', ?)", (json.dumps(known),))
+            c.commit()
+        return out
+    finally:
+        c.close()
+
+
 def palette_html(offs):
     """Contenu de la page : une section par matière de vente, une pastille par couleur disponible."""
     mt, ct = _terms(ATTR_MATIERE), _terms(ATTR_COULEUR)
+    try:
+        vis = _visuals(offs)
+    except Exception:
+        traceback.print_exc()
+        vis = {}
     by = {}
     for o in offs:
         by.setdefault(o["matiere"], []).append(o)
     out = ['<div class="pl-palette">',
            '<p class="pl-intro">Les couleurs ci-dessous sont celles que nous avons en stock en ce moment : '
-           'nous imprimons avec des filaments Bambu Lab. Le rendu réel peut varier légèrement selon votre écran.</p>']
+           'nous imprimons avec des filaments Bambu Lab (visuels : Bambu Lab). Le rendu réel peut varier légèrement selon votre écran.</p>']
     for mat in sorted(by, key=mat_key):
         cols = sorted(by[mat], key=lambda o: colour_key(o["hex"]))
         ms = (mt.get(mat) or {}).get("slug", "")
@@ -264,7 +312,9 @@ def palette_html(offs):
             cs = (ct.get(o["couleur"]) or {}).get("slug", "")
             ref = f'{html.escape(o["gamme"])}' + (f' · réf. {html.escape(str(o["code"]))}' if o["code"] else "")
             out.append(f'<li class="pl-col" data-matiere="{html.escape(ms)}" data-couleur="{html.escape(cs)}" title="{html.escape(o["couleur"])}">'
-                       f'<span class="pl-chip pl-{_chip_class(o["finish"], o["gamme"])}" style="--c:{hx[0]};background:{bg}"></span>'
+                       + (f'<img class="pl-photo" src="{html.escape(vis[o["fid"]])}" alt="{html.escape(o["gamme"] + " " + o["couleur"])}" loading="lazy" width="180" height="180">'
+                          if o["fid"] in vis else
+                          f'<span class="pl-chip pl-{_chip_class(o["finish"], o["gamme"])}" style="--c:{hx[0]};background:{bg}"></span>') +
                        f'<strong>{html.escape(o["couleur"])}</strong><small>{ref}</small></li>')
         out.append('</ul></section>')
     out.append('</div>')

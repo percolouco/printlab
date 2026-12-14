@@ -18,6 +18,8 @@ function boutique_couleurs_css() { ?>
 .pl-col{border:1px solid var(--pl-b);border-radius:10px;padding:12px 8px 10px;text-align:center;background:#fff;display:flex;flex-direction:column;align-items:center;gap:4px}
 .pl-col strong{font-size:.88em;line-height:1.2}
 .pl-col small{font-size:.7em;color:#999;line-height:1.2}
+.pl-photo{display:block;width:100%;max-width:150px;height:auto;aspect-ratio:1;object-fit:cover;border-radius:8px;margin:-4px 0 4px}
+.pl-grid{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))!important}
 .pl-chip{position:relative;display:block;width:62px;height:62px;border-radius:50%;box-shadow:inset 0 0 0 1px rgba(0,0,0,.14),0 2px 5px rgba(0,0,0,.18);overflow:hidden;margin-bottom:4px}
 .pl-chip:after{content:"";position:absolute;inset:0;border-radius:50%}
 .pl-basic:after{background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.55),rgba(255,255,255,0) 42%),radial-gradient(circle at 70% 80%,rgba(0,0,0,.18),rgba(0,0,0,0) 55%)}
