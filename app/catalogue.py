@@ -468,7 +468,8 @@ def save_image(iid, url):
         return
     try:
         r = cf.get(url)
-        if r.status_code == 200 and r.headers.get("content-type", "").startswith("image/"):
+        # le CDN de MakerWorld sert ses photos en application/octet-stream : c'est PIL qui juge si c'est une image
+        if r.status_code == 200 and len(r.content) > 500:
             d = DATA / str(iid)
             d.mkdir(parents=True, exist_ok=True)
             im = Image.open(io.BytesIO(r.content))       # le CDN renvoie souvent du WebP : tout est converti en JPEG

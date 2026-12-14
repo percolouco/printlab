@@ -13,7 +13,7 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 - Boutique : modèles **Printables** et **MakerWorld** (lien collé ou API) en plus de Thingiverse ; licence vérifiée remix
   compris (la « Standard Digital File License » de MakerWorld est refusée), téléchargement avec la session du navigateur
   (cookies), renouvelée automatiquement pour Printables ; alerte quand une session expire. Un STEP publié avec un STL
-  n'est plus découpé en double.
+  n'est plus découpé en double. Les photos MakerWorld (servies sans type d'image) sont gardées.
 
 ### Corrigé
 - Recherche Thingiverse : Cloudflare bloquait l'API depuis le serveur (empreinte TLS de Chrome via curl_cffi).
