@@ -1,8 +1,8 @@
 <?php
 /**
- * Plugin Name: Boutique — style « atelier technique » + thème clair/sombre
- * Description: Polices auto-hébergées (Space Grotesk, Geist, JetBrains Mono), palette graphite/orange,
- *              fond quadrillé, coins repères, et bouton clair/sombre dans le header (suit l'OS par défaut).
+ * Plugin Name: Boutique — style « vert atelier / lin / laiton » + thème clair/sombre
+ * Description: Polices auto-hébergées (Bricolage Grotesque, Geist), palette vert atelier + lin, laiton en accent,
+ *              motif « lignes de couche », et bouton clair/sombre dans le header (suit l'OS par défaut).
  */
 if (!defined('ABSPATH')) exit;
 
@@ -17,9 +17,8 @@ add_action('wp_head', function () {
 add_action('wp_head', function () {
     $f = WPMU_PLUGIN_URL . '/boutique-style/fonts/';
     $faces = [
-        ['Space Grotesk', 'space-grotesk', [500, 700]],
+        ['Bricolage Grotesque', 'bricolage-grotesque', [600, 800]],
         ['Geist', 'geist', [400, 500, 600]],
-        ['JetBrains Mono', 'jetbrains-mono', [400, 600]],
     ];
     echo "<style id=\"boutique-style\">\n";
     foreach ($faces as [$fam, $slug, $weights]) {

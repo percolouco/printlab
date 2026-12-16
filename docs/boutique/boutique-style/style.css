@@ -1,18 +1,22 @@
-/* ===== Boutique : style « atelier technique » (graphite / orange, quadrillage, repères de coin) ===== */
+/* ===== Boutique : vert atelier + lin, laiton pour sublimer. Motif « lignes de couche » (impression 3D). ===== */
 :root{
-  --bt-bg:#F4F4F6; --bt-surface:#FFFFFF; --bt-surface2:#ECEDF0; --bt-line:#DADCE1; --bt-line2:#C5C8CF;
-  --bt-text:#16181C; --bt-text2:#353941; --bt-muted:#6B707A;
-  --bt-accent:#FF5A00; --bt-accent2:#E04E00; --bt-on-accent:#FFFFFF;
-  --bt-grid:rgba(22,24,28,.055); --bt-hero:#121418; --bt-hero-grid:rgba(255,255,255,.05);
-  --bt-mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;
-  --bt-display:'Space Grotesk','Geist',system-ui,sans-serif;
+  /* 1. Vert atelier   2. Lin   3. Laiton (accent) */
+  --bt-green:#1F3A33; --bt-green2:#2C5248; --bt-linen:#F4EFE6; --bt-brass:#C9973B; --bt-brass2:#B07F26;
+  --bt-bg:var(--bt-linen); --bt-surface:#FFFDF9; --bt-surface2:#EAE3D6; --bt-line:#E0D8C9; --bt-line2:#CFC5B3;
+  --bt-text:#1A2E29; --bt-text2:#3D4F4A; --bt-muted:#6E7C77;
+  --bt-accent:var(--bt-brass); --bt-accent2:var(--bt-brass2); --bt-on-accent:#1A2E29;
+  --bt-link:var(--bt-green2); --bt-hero:var(--bt-green);
+  --bt-layer:rgba(31,58,51,.035);
+  --bt-display:'Bricolage Grotesque','Geist',system-ui,sans-serif;
   --bt-sans:'Geist',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+  --bt-r:10px;
 }
 html[data-theme="dark"]{
-  --bt-bg:#0A0B0D; --bt-surface:#111317; --bt-surface2:#181A1F; --bt-line:#25282E; --bt-line2:#33373F;
-  --bt-text:#F1F2F4; --bt-text2:#C8CBD1; --bt-muted:#8B909A;
-  --bt-accent:#FF5A00; --bt-accent2:#FF7A33;
-  --bt-grid:rgba(255,255,255,.035); --bt-hero:#0E1013; --bt-hero-grid:rgba(255,255,255,.045);
+  --bt-bg:#101A17; --bt-surface:#16231F; --bt-surface2:#1D2D28; --bt-line:#263833; --bt-line2:#344A44;
+  --bt-text:#F1ECE2; --bt-text2:#CBC6BB; --bt-muted:#8E9A95;
+  --bt-accent:#D6A548; --bt-accent2:#E3B864; --bt-on-accent:#13201C;
+  --bt-link:#D6A548; --bt-hero:#14251F;
+  --bt-layer:rgba(241,236,226,.025);
   color-scheme:dark;
 }
 html[data-theme="light"]{color-scheme:light}
@@ -27,139 +31,125 @@ html[data-theme="light"]{color-scheme:light}
   --global-palette-btn-sec-bg:transparent; --global-palette-btn-sec:var(--bt-text); --global-palette-btn-sec-hover:var(--bt-on-accent);
   --global-body-font-family:var(--bt-sans); --global-heading-font-family:var(--bt-display); --global-primary-nav-font-family:var(--bt-sans);
 }
-html[data-theme="dark"]{--global-palette9rgb:17,19,23}
+html[data-theme="dark"]{--global-palette9rgb:22,35,31}
 
-/* Fond quadrillé façon plan d'atelier */
-body{background-color:var(--bt-bg);
-  background-image:linear-gradient(var(--bt-grid) 1px,transparent 1px),linear-gradient(90deg,var(--bt-grid) 1px,transparent 1px);
-  background-size:48px 48px;background-attachment:fixed;color:var(--bt-text2);
-  -webkit-font-smoothing:antialiased;transition:background-color .25s,color .25s}
+/* Fond lin avec de fines « lignes de couche » horizontales */
+body{background-color:var(--bt-bg);background-image:repeating-linear-gradient(0deg,var(--bt-layer) 0 1px,transparent 1px 6px);
+  color:var(--bt-text2);-webkit-font-smoothing:antialiased;transition:background-color .25s,color .25s}
 body.content-style-unboxed .site{background:transparent}
-::selection{background:var(--bt-accent);color:#fff}
+::selection{background:var(--bt-accent);color:var(--bt-on-accent)}
 
 /* Typographie */
-h1,h2,h3,h4,h5,h6,.site-title,.woocommerce-loop-category__title{font-family:var(--bt-display);letter-spacing:-.02em;line-height:1.15;color:var(--bt-text)}
-h1{font-size:clamp(2rem,4.2vw,3.3rem)} h2{font-size:clamp(1.5rem,2.6vw,2.1rem)}
-.home .entry-content>h2.has-text-align-center{display:flex;flex-direction:column;align-items:center;gap:.35em}
-.home .entry-content>h2.has-text-align-center::before{content:"//";font:500 .42em/1 var(--bt-mono);letter-spacing:.18em;color:var(--bt-accent);text-transform:uppercase}
-code,kbd,pre,.price,.woocommerce-Price-amount,.amount{font-family:var(--bt-mono)}
-a{color:var(--bt-accent);text-underline-offset:3px}
+h1,h2,h3,h4,h5,h6,.site-title,.woocommerce-loop-category__title{font-family:var(--bt-display);font-weight:800;letter-spacing:-.015em;line-height:1.12;color:var(--bt-text)}
+h1{font-size:clamp(2rem,4.2vw,3.2rem)} h2{font-size:clamp(1.5rem,2.6vw,2.1rem)} h3{font-weight:600}
+.home .entry-content>h2.has-text-align-center::after{content:"";display:block;width:56px;height:4px;border-radius:4px;background:var(--bt-accent);margin:.45em auto 0}
+.price,.woocommerce-Price-amount,.amount{font-variant-numeric:tabular-nums}
+a{color:var(--bt-link);text-underline-offset:3px;text-decoration-thickness:1px}
 a:hover{color:var(--bt-accent2)}
 
 /* Header */
-#masthead .site-header-wrap,#masthead .site-main-header-wrap .site-header-row-container-inner,#masthead .site-mobile-header-wrap .site-header-row-container-inner{background:color-mix(in srgb,var(--bt-surface) 88%,transparent);backdrop-filter:blur(10px)}
+#masthead .site-main-header-wrap .site-header-row-container-inner,#masthead .site-mobile-header-wrap .site-header-row-container-inner{background:color-mix(in srgb,var(--bt-surface) 92%,transparent);backdrop-filter:blur(10px)}
 #masthead{border-bottom:1px solid var(--bt-line)}
-.site-title{font-weight:700!important;font-size:1.35rem!important;text-transform:uppercase;letter-spacing:-.01em}
-.header-navigation .menu>li>a{font:500 .8rem/1 var(--bt-mono)!important;text-transform:uppercase;letter-spacing:.09em;color:var(--bt-text2)!important}
-.header-navigation .menu>li>a:hover,.header-navigation .menu>li.current-menu-item>a{color:var(--bt-accent)!important}
-.header-navigation .sub-menu{background:var(--bt-surface)!important;border:1px solid var(--bt-line);box-shadow:0 12px 30px rgba(0,0,0,.18)}
-.header-navigation .sub-menu a{color:var(--bt-text2)!important;font-size:.9rem;border-color:var(--bt-line)!important}
-.header-navigation .sub-menu a:hover{color:var(--bt-accent)!important;background:var(--bt-surface2)!important}
+.site-title{font-weight:800!important;font-size:1.4rem!important}
+.header-navigation .menu>li>a{font:500 .95rem/1 var(--bt-sans)!important;color:var(--bt-text2)!important}
+.header-navigation .menu>li>a:hover,.header-navigation .menu>li.current-menu-item>a{color:var(--bt-text)!important;box-shadow:inset 0 -2px 0 var(--bt-accent)}
+.header-navigation .sub-menu{background:var(--bt-surface)!important;border:1px solid var(--bt-line);border-radius:var(--bt-r);overflow:hidden;box-shadow:0 14px 34px rgba(0,0,0,.14)}
+.header-navigation .sub-menu a{color:var(--bt-text2)!important;font-size:.92rem;border-color:var(--bt-line)!important}
+.header-navigation .sub-menu a:hover{color:var(--bt-text)!important;background:var(--bt-surface2)!important}
 .mobile-toggle-open-container .menu-toggle-open,.drawer-toggle{color:var(--bt-text)!important}
 #mobile-drawer .drawer-inner{background:var(--bt-surface)!important}
 #mobile-drawer a{color:var(--bt-text2)!important}
 
 /* Bouton clair/sombre (même principe que HouseHub) */
-.bt-theme-item{display:flex;align-items:center;margin-left:14px}
+.bt-theme-item{display:flex;align-items:center;margin-left:16px}
 .bt-theme-item.bt-mob{margin:0 8px 0 0}
-.bt-theme-switch{display:inline-flex;align-items:center;gap:6px;background:none!important;border:1px solid var(--bt-line)!important;
-  border-radius:0!important;cursor:pointer;padding:6px 8px!important;color:var(--bt-muted);box-shadow:none!important;transition:border-color .15s}
-.bt-theme-switch:hover{border-color:var(--bt-accent)!important}
-.bt-theme-switch svg{width:14px;height:14px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.bt-theme-switch{display:inline-flex;align-items:center;gap:6px;background:none!important;border:0!important;border-radius:999px!important;
+  cursor:pointer;padding:5px 6px!important;color:var(--bt-muted);box-shadow:none!important;transition:background .15s}
+.bt-theme-switch:hover{background:var(--bt-surface2)!important}
+.bt-theme-switch svg{width:15px;height:15px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
 .bt-moon svg{fill:currentColor;stroke:none}
-.bt-sun{color:var(--bt-accent)} .bt-moon{opacity:.45}
-html[data-theme="dark"] .bt-sun{color:var(--bt-muted);opacity:.45} html[data-theme="dark"] .bt-moon{color:var(--bt-accent);opacity:1}
-.bt-track{position:relative;width:30px;height:16px;background:var(--bt-surface2);border:1px solid var(--bt-line2);flex-shrink:0;transition:background .25s}
-.bt-thumb{position:absolute;top:2px;left:2px;width:10px;height:10px;background:var(--bt-accent);transition:transform .25s cubic-bezier(.4,0,.2,1)}
-html[data-theme="dark"] .bt-thumb{transform:translateX(14px)}
+.bt-sun{color:var(--bt-accent2)} .bt-moon{opacity:.4}
+html[data-theme="dark"] .bt-sun{color:var(--bt-muted);opacity:.4} html[data-theme="dark"] .bt-moon{color:var(--bt-accent);opacity:1}
+.bt-track{position:relative;width:36px;height:20px;background:var(--bt-line2);border-radius:999px;flex-shrink:0;transition:background .25s}
+html[data-theme="dark"] .bt-track{background:var(--bt-green2)}
+.bt-thumb{position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:transform .25s cubic-bezier(.4,0,.2,1)}
+html[data-theme="dark"] .bt-thumb{transform:translateX(16px);background:var(--bt-accent)}
 
-/* Boutons : angles vifs, libellés techniques en capitales */
+/* Boutons : arrondis doux, laiton plein ou contour lin */
 .button,button.button,.wp-block-button__link,.wp-element-button,input[type=submit],.single_add_to_cart_button,.checkout-button,.wpcf7-submit{
-  border-radius:0!important;font:600 .82rem/1.2 var(--bt-mono)!important;text-transform:uppercase;letter-spacing:.1em;
-  padding:.95em 1.6em!important;transition:background .15s,color .15s,border-color .15s,transform .15s}
+  border-radius:var(--bt-r)!important;font:600 .98rem/1.2 var(--bt-sans)!important;letter-spacing:.005em;
+  padding:.85em 1.5em!important;transition:background .15s,color .15s,border-color .15s,transform .15s,box-shadow .15s}
 .wp-block-button__link:not(.is-style-outline *),.single_add_to_cart_button,.checkout-button,.wpcf7-submit,.button.alt{
-  background:var(--bt-accent)!important;color:#fff!important;border:1px solid var(--bt-accent)!important;box-shadow:4px 4px 0 color-mix(in srgb,var(--bt-accent) 25%,transparent)}
-.wp-block-button__link:not(.is-style-outline *):hover,.single_add_to_cart_button:hover,.checkout-button:hover,.wpcf7-submit:hover{background:var(--bt-accent2)!important;border-color:var(--bt-accent2)!important;transform:translate(-1px,-1px)}
-.is-style-outline .wp-block-button__link{background:transparent!important;color:var(--bt-accent)!important;border:1px solid var(--bt-accent)!important}
-.is-style-outline .wp-block-button__link:hover{background:var(--bt-accent)!important;color:#fff!important}
-.wp-block-cover .wp-block-button__link::before{content:"[ "} .wp-block-cover .wp-block-button__link::after{content:" ]"}
+  background:var(--bt-accent)!important;color:var(--bt-on-accent)!important;border:1px solid var(--bt-accent)!important;box-shadow:0 6px 16px -6px color-mix(in srgb,var(--bt-accent) 70%,transparent)}
+.wp-block-button__link:not(.is-style-outline *):hover,.single_add_to_cart_button:hover,.checkout-button:hover,.wpcf7-submit:hover{background:var(--bt-accent2)!important;border-color:var(--bt-accent2)!important;transform:translateY(-1px)}
+.is-style-outline .wp-block-button__link{background:transparent!important;color:var(--bt-text)!important;border:1.5px solid var(--bt-line2)!important}
+.is-style-outline .wp-block-button__link:hover{border-color:var(--bt-accent)!important;color:var(--bt-text)!important}
+.wp-block-cover .is-style-outline .wp-block-button__link{color:#F4EFE6!important;border-color:rgba(244,239,230,.45)!important}
+.wp-block-cover .is-style-outline .wp-block-button__link:hover{border-color:var(--bt-accent)!important}
 
-/* Bandeau d'accueil : plan quadrillé + repères de coin */
-.wp-block-cover.alignfull{position:relative;border-bottom:1px solid var(--bt-line)}
+/* Bandeau d'accueil : vert atelier, lignes de couche, filet laiton */
+.wp-block-cover.alignfull{position:relative}
 .wp-block-cover.alignfull>.wp-block-cover__background{background-color:var(--bt-hero)!important;opacity:1!important}
 .wp-block-cover.alignfull::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;
-  background-image:linear-gradient(var(--bt-hero-grid) 1px,transparent 1px),linear-gradient(90deg,var(--bt-hero-grid) 1px,transparent 1px);
-  background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse at center,#000 30%,transparent 80%);mask-image:radial-gradient(ellipse at center,#000 30%,transparent 80%)}
-.wp-block-cover.alignfull .wp-block-cover__inner-container{position:relative;z-index:2;max-width:900px;padding:56px 40px;
-  background:
-    linear-gradient(var(--bt-accent),var(--bt-accent)) top left/18px 2px no-repeat,linear-gradient(var(--bt-accent),var(--bt-accent)) top left/2px 18px no-repeat,
-    linear-gradient(var(--bt-accent),var(--bt-accent)) top right/18px 2px no-repeat,linear-gradient(var(--bt-accent),var(--bt-accent)) top right/2px 18px no-repeat,
-    linear-gradient(var(--bt-accent),var(--bt-accent)) bottom left/18px 2px no-repeat,linear-gradient(var(--bt-accent),var(--bt-accent)) bottom left/2px 18px no-repeat,
-    linear-gradient(var(--bt-accent),var(--bt-accent)) bottom right/18px 2px no-repeat,linear-gradient(var(--bt-accent),var(--bt-accent)) bottom right/2px 18px no-repeat}
-.wp-block-cover.alignfull h1,.wp-block-cover.alignfull h2{color:#fff!important}
-.wp-block-cover.alignfull h1::before,.wp-block-cover.alignfull .wp-block-cover__inner-container>h2:first-child::before{content:"// IMPRESSION 3D · FABRIQUÉ EN FRANCE";display:block;margin:0 auto 1.1em;width:max-content;max-width:100%;
-  font:500 .72rem/1 var(--bt-mono);letter-spacing:.16em;color:#9AA0AA;border:1px solid rgba(255,255,255,.14);padding:.6em .9em}
-.wp-block-cover.alignfull p{color:#B4B9C2!important}
+  background:repeating-linear-gradient(0deg,rgba(255,255,255,.035) 0 1px,transparent 1px 7px),
+             radial-gradient(ellipse at 80% 0%,rgba(201,151,59,.22),transparent 55%)}
+.wp-block-cover.alignfull::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;z-index:2;background:var(--bt-accent)}
+.wp-block-cover.alignfull .wp-block-cover__inner-container{position:relative;z-index:2;max-width:880px}
+.wp-block-cover.alignfull h1,.wp-block-cover.alignfull h2{color:#F4EFE6!important}
+.wp-block-cover.alignfull h1::before{content:"Fabriqué à la commande dans le Lot-et-Garonne";display:block;margin:0 auto 1em;width:max-content;max-width:100%;
+  font:600 .78rem/1 var(--bt-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--bt-brass);background:rgba(201,151,59,.12);border-radius:999px;padding:.55em 1.1em}
+.wp-block-cover.alignfull p{color:#CFD8D3!important}
 
-/* Cartes produits / catégories : bordure fine, repères de coin orange au survol */
-.products .loop-entry,.products .product-category{position:relative;background:var(--bt-surface)!important;border:1px solid var(--bt-line);border-radius:0!important;box-shadow:none!important;transition:border-color .2s,transform .2s}
-.products .loop-entry::after,.products .product-category::after{content:"";position:absolute;inset:-1px;pointer-events:none;opacity:0;transition:opacity .2s;
-  background:
-    linear-gradient(var(--bt-accent),var(--bt-accent)) top left/14px 2px no-repeat,linear-gradient(var(--bt-accent),var(--bt-accent)) top left/2px 14px no-repeat,
-    linear-gradient(var(--bt-accent),var(--bt-accent)) top right/14px 2px no-repeat,linear-gradient(var(--bt-accent),var(--bt-accent)) top right/2px 14px no-repeat,
-    linear-gradient(var(--bt-accent),var(--bt-accent)) bottom left/14px 2px no-repeat,linear-gradient(var(--bt-accent),var(--bt-accent)) bottom left/2px 14px no-repeat,
-    linear-gradient(var(--bt-accent),var(--bt-accent)) bottom right/14px 2px no-repeat,linear-gradient(var(--bt-accent),var(--bt-accent)) bottom right/2px 14px no-repeat}
-.products .loop-entry:hover,.products .product-category:hover{border-color:var(--bt-line2);transform:translateY(-2px)}
-.products .loop-entry:hover::after,.products .product-category:hover::after{opacity:1}
-.products .loop-entry img,.products .product-category img{border-bottom:1px solid var(--bt-line)}
-.woocommerce-loop-product__title,.woocommerce-loop-product__title a{font:500 1rem/1.35 var(--bt-sans)!important;color:var(--bt-text)!important;letter-spacing:0}
-.woocommerce-loop-category__title{font-size:1.05rem!important;font-weight:700}
-.woocommerce-loop-category__title .count{background:none!important;font:500 .75rem var(--bt-mono);color:var(--bt-accent)}
-.products .price,.summary .price{color:var(--bt-text)!important;font-weight:600}
-.products .price{font-size:.92rem}
-.woocommerce-price-suffix{font:500 .65em var(--bt-mono);color:var(--bt-muted);letter-spacing:.08em}
-.onsale{border-radius:0!important;background:var(--bt-accent)!important;font:600 .7rem var(--bt-mono)!important;text-transform:uppercase;letter-spacing:.1em}
+/* Cartes produits / catégories : arrondies, filet laiton au survol */
+.products .loop-entry,.products .product-category{position:relative;overflow:hidden;background:var(--bt-surface)!important;border:1px solid var(--bt-line);border-radius:14px!important;box-shadow:0 1px 2px rgba(0,0,0,.04)!important;transition:transform .2s,box-shadow .2s,border-color .2s}
+.products .loop-entry::after,.products .product-category::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--bt-accent);transform:scaleX(0);transform-origin:left;transition:transform .25s}
+.products .loop-entry:hover,.products .product-category:hover{transform:translateY(-3px);box-shadow:0 14px 30px -12px rgba(0,0,0,.22)!important;border-color:var(--bt-line2)}
+.products .loop-entry:hover::after,.products .product-category:hover::after{transform:scaleX(1)}
+.woocommerce-loop-product__title,.woocommerce-loop-product__title a{font:500 1rem/1.35 var(--bt-sans)!important;color:var(--bt-text)!important}
+.woocommerce-loop-category__title{font-size:1.1rem!important}
+.woocommerce-loop-category__title .count{background:none!important;font-weight:500;color:var(--bt-muted)}
+.products .price,.summary .price{color:var(--bt-green2)!important;font-weight:600}
+html[data-theme="dark"] .products .price,html[data-theme="dark"] .summary .price{color:var(--bt-accent)!important}
+.woocommerce-price-suffix{font-size:.7em;color:var(--bt-muted)}
+.onsale{border-radius:999px!important;background:var(--bt-accent)!important;color:var(--bt-on-accent)!important;font-weight:600!important}
 
 /* Fiche produit */
 .single-product .product_title{font-size:clamp(1.7rem,3vw,2.4rem)}
-.woocommerce-product-gallery,.woocommerce-product-gallery img{border-radius:0!important}
-.woocommerce-product-gallery{border:1px solid var(--bt-line);background:var(--bt-surface)}
-.woocommerce-tabs .tabs li a{font:600 .78rem var(--bt-mono)!important;text-transform:uppercase;letter-spacing:.1em}
-.woocommerce-tabs .tabs li.active a{color:var(--bt-accent)!important;border-color:var(--bt-accent)!important}
-.product_meta{font:.8rem/1.8 var(--bt-mono);color:var(--bt-muted)}
-.variations th label{font:600 .75rem var(--bt-mono)!important;text-transform:uppercase;letter-spacing:.1em;color:var(--bt-muted)}
-.woo-variation-items-wrapper .button-variable-item,.variable-items-wrapper .variable-item:not(.color-variable-item){border-radius:0!important;background:var(--bt-surface)!important;color:var(--bt-text)!important;box-shadow:0 0 0 1px var(--bt-line2)!important;font-family:var(--bt-mono)}
-.variable-items-wrapper .variable-item.selected:not(.color-variable-item){box-shadow:0 0 0 2px var(--bt-accent)!important}
+.woocommerce-product-gallery{border:1px solid var(--bt-line);border-radius:14px;overflow:hidden;background:var(--bt-surface)}
+.woocommerce-tabs .tabs li a{font-weight:600!important}
+.woocommerce-tabs .tabs li.active a{color:var(--bt-text)!important;box-shadow:inset 0 -3px 0 var(--bt-accent)}
+.product_meta{font-size:.85rem;color:var(--bt-muted)}
+.variations th label{font-weight:600!important;color:var(--bt-text)}
+.woo-variation-items-wrapper .button-variable-item,.variable-items-wrapper .variable-item:not(.color-variable-item){border-radius:8px!important;background:var(--bt-surface)!important;color:var(--bt-text)!important;box-shadow:0 0 0 1px var(--bt-line2)!important}
+.variable-items-wrapper .variable-item.selected:not(.color-variable-item){box-shadow:0 0 0 2px var(--bt-accent)!important;background:color-mix(in srgb,var(--bt-accent) 12%,var(--bt-surface))!important}
 .variable-items-wrapper .color-variable-item.selected{box-shadow:0 0 0 2px var(--bt-accent)!important}
-.quantity .qty{border-radius:0!important}
+.quantity .qty{border-radius:8px!important}
 
 /* Formulaires, tableaux, notices */
 input[type=text],input[type=email],input[type=tel],input[type=number],input[type=password],input[type=search],input[type=url],textarea,select{
-  background:var(--bt-surface)!important;color:var(--bt-text)!important;border:1px solid var(--bt-line2)!important;border-radius:0!important}
-input:focus,textarea:focus,select:focus{border-color:var(--bt-accent)!important;outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--bt-accent) 20%,transparent)!important}
+  background:var(--bt-surface)!important;color:var(--bt-text)!important;border:1px solid var(--bt-line2)!important;border-radius:8px!important}
+input:focus,textarea:focus,select:focus{border-color:var(--bt-accent)!important;outline:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--bt-accent) 22%,transparent)!important}
 ::placeholder{color:var(--bt-muted)}
 table,th,td{border-color:var(--bt-line)!important}
-.woocommerce-message,.woocommerce-info,.woocommerce-error,.wc-block-components-notice-banner{border-radius:0!important;background:var(--bt-surface)!important;color:var(--bt-text2)!important;border:1px solid var(--bt-line)!important;border-left:3px solid var(--bt-accent)!important}
-.wp-block-group.has-palette-7-background-color{border-top:1px solid var(--bt-line);border-bottom:1px solid var(--bt-line)}
+.woocommerce-message,.woocommerce-info,.woocommerce-error,.wc-block-components-notice-banner{border-radius:var(--bt-r)!important;background:var(--bt-surface)!important;color:var(--bt-text2)!important;border:1px solid var(--bt-line)!important;border-left:4px solid var(--bt-accent)!important}
+.wp-block-group.has-palette-7-background-color{background:var(--bt-surface2)!important}
 
-/* Pied de page */
-#colophon{background:var(--bt-surface)!important;border-top:1px solid var(--bt-line);font:.78rem/1.8 var(--bt-mono);color:var(--bt-muted);letter-spacing:.03em}
-#colophon a{color:var(--bt-text2);text-decoration:none} #colophon a:hover{color:var(--bt-accent)}
+/* Pied de page : vert atelier dans les deux thèmes */
+#colophon{background:var(--bt-hero)!important;border-top:4px solid var(--bt-accent);color:#B9C4BF;font-size:.88rem}
+#colophon a{color:#F4EFE6;text-decoration:none} #colophon a:hover{color:var(--bt-brass)}
 
 /* Nuancier « Nos couleurs » et sa fenêtre : suivent le thème */
 .pl-palette{--pl-b:var(--bt-line)!important}
-.pl-col{background:var(--bt-surface)!important;border-radius:0!important}
+.pl-col{background:var(--bt-surface)!important}
 .pl-col strong{color:var(--bt-text)}
 .pl-intro,.pl-mat-txt,.pl-mat h2 span,.pl-col small{color:var(--bt-muted)!important}
-.pl-dialog{background:var(--bt-surface)!important;color:var(--bt-text2);border:1px solid var(--bt-line)!important;border-radius:0!important}
+.pl-dialog{background:var(--bt-surface)!important;color:var(--bt-text2);border:1px solid var(--bt-line)!important}
 .pl-dialog-head{background:var(--bt-surface)!important;border-color:var(--bt-line)!important}
 .pl-dialog-head button{color:var(--bt-muted)!important}
 .pl-dialog .pl-col.pl-current{border-color:var(--bt-accent)!important;box-shadow:0 0 0 1px var(--bt-accent)!important}
 
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
-html[data-theme="dark"] .products img,html[data-theme="dark"] .woocommerce-product-gallery img{filter:brightness(.9)}
+html[data-theme="dark"] .products img,html[data-theme="dark"] .woocommerce-product-gallery img{filter:brightness(.92)}
 @media (max-width:600px){
-  .wp-block-cover.alignfull h1::before,.wp-block-cover.alignfull .wp-block-cover__inner-container>h2:first-child::before{font-size:.6rem;letter-spacing:.1em;content:"// IMPRESSION 3D · FRANCE"}
-  .wp-block-cover.alignfull .wp-block-cover__inner-container{padding:44px 22px}
-  .wp-block-cover .wp-block-button__link{letter-spacing:.04em;padding:.95em 1em!important}
+  .wp-block-cover.alignfull h1::before{font-size:.66rem;letter-spacing:.04em;white-space:normal;text-align:center}
 }
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
