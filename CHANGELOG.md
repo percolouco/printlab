@@ -6,12 +6,12 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
-- Slicer, outil **Pivoter comme Orca** : au survol d'un anneau, cadran gradué (traits tous les 5°, rayons à 45°) et bulle
-  « axe : angle ». La pièce suit la souris autour de l'anneau ; dans la zone intérieure (1/3 à 2/3 du rayon) elle tourne
-  par crans de 45°, au-delà de l'anneau par crans de 5°, librement entre les deux. Rotation au-delà de 180° possible.
-  Anneau vu par la tranche : rotation de TransformControls avec crans de 5°. L'anneau entoure la pièce (rayon = portée
-  maximale de la pièce autour de son origine, comme Orca) au lieu d'une taille fixe à l'écran, et le zéro de la graduation
-  est placé là où l'on saisit l'anneau : départ et crans tombent toujours sur un trait.
+- Slicer, outil **Pivoter comme Orca** (GLGizmoRotate) : trois cercles complets X/Y/Z autour de la pièce (rayon =
+  demi-diagonale de la boîte englobante + 5 mm) avec une poignée sur le zéro, à la place des demi-anneaux et des anneaux
+  extérieurs de TransformControls. Au survol ou au glisser d'un cercle : graduation fixe (trait tous les 5°, long tous
+  les 10°), 8 rayons de cran, rayon de référence, arc et poignée sur l'angle, bulle « Z: 45.00 » ; seul le cercle utilisé
+  reste affiché pendant le glisser. Crans d'Orca : 45° entre 1/3 et 2/3 du rayon, 5° sur la bande des graduations, libre
+  ailleurs ; rotation au-delà de 180° possible. Cercle vu par la tranche : rotation de TransformControls par crans de 5°.
 - Boutique : **variantes Matière × Couleur tirées du stock** (`app/boutique_stock.py`). Une fiche variable portant la méta
   `_printlab_mats` (grammes et prix par matière) reçoit une variante par bobine active des marques retenues (réglage
   `shop_vendors`, Bambu Lab par défaut) ; la finition devient une matière de vente (« PLA mat », « PLA Silk », « PLA Marbre »),

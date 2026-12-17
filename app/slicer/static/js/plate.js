@@ -309,64 +309,78 @@ export class Plate {
   }
 
   // Coins de la boîte englobante de la sélection (comme Orca : équerres blanches aux 8 coins)
-  // ── Pivoter comme Orca : cadran gradué au survol d'un anneau, crans d'angle selon la distance au centre ──
-  // zone intérieure (1/3 à 2/3 du rayon) : crans de 45° ; au-delà de l'anneau : crans de 5° ; entre les deux : libre.
+  // ── Pivoter comme Orca (GLGizmoRotate) ──
+  // Trois cercles complets X/Y/Z autour de la pièce, rayon = demi-diagonale de la boîte englobante + 5 mm, et une
+  // poignée sur le zéro de chacun. Au survol ou au glisser d'un cercle : graduation FIXE (trait tous les 5°, long tous
+  // les 10°), 8 rayons de cran à 45°, rayon de référence vers le zéro, arc et poignée sur l'angle parcouru.
+  // Crans : 45° entre 1/3 et 2/3 du rayon, 5° sur la bande des graduations (rayon à rayon × 1,1), libre ailleurs.
+  // La rotation part du point saisi (pas de saut au clic) ; saisir la poignée revient exactement au comportement d'Orca.
   _initRotateDial(r) {
-    const DIAL = { snapIn: 1 / 3, snapOut: 2 / 3, scaleStep: 5, longEvery: 2, snapRegions: 8 };
+    const DIAL = { snapIn: 1 / 3, snapOut: 2 / 3, fineOut: 1.1, scaleStep: 5, longEvery: 2, snapRegions: 8, offset: 5 };
     this._dialCfg = DIAL;
-    const pts = [];
-    const seg = (r1, r2, a) => { const c = Math.cos(a), s = Math.sin(a); pts.push(r1 * c, r1 * s, 0, r2 * c, r2 * s, 0); };
-    for (let i = 0; i < 128; i++) { // cercle de référence
-      const a1 = (i / 128) * Math.PI * 2, a2 = ((i + 1) / 128) * Math.PI * 2;
-      pts.push(Math.cos(a1), Math.sin(a1), 0, Math.cos(a2), Math.sin(a2), 0);
+    // de TransformControls on ne garde que les zones de clic X/Y/Z : le dessin est le nôtre
+    const tc = this.gizmo._gizmo;
+    for (const c of tc.picker.rotate.children.filter((c) => c.name === 'E' || c.name === 'XYZE')) tc.picker.rotate.remove(c);
+    for (const c of [...tc.gizmo.rotate.children]) tc.gizmo.rotate.remove(c);
+    for (const c of [...tc.helper.rotate.children]) tc.helper.rotate.remove(c);
+
+    const lineMat = (color, opacity = 0.95) => new THREE.LineBasicMaterial({ color, depthTest: false, transparent: true, opacity });
+    const segs = (pts) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); return g; };
+    const top = (o) => { o.renderOrder = 998; o.frustumCulled = false; return o; };
+    const root = new THREE.Group();
+    root.visible = false;
+    this.scene.add(root);
+    const COLORS = { X: 0xe8473f, Y: 0x4fbf4a, Z: 0x3f7fe8 };
+    const rings = {};
+    for (const ax of ['X', 'Y', 'Z']) {
+      const g = new THREE.Group();
+      const [u, w, n] = this._dialBasis(ax);
+      g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, w, n));
+      const circ = top(new THREE.Mesh(new THREE.TorusGeometry(1, 0.007, 4, 160), new THREE.MeshBasicMaterial({ color: COLORS[ax], depthTest: false, transparent: true })));
+      const grab = top(new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), new THREE.MeshBasicMaterial({ color: COLORS[ax], depthTest: false, transparent: true })));
+      grab.position.set(1, 0, 0);
+      // graduation + rayons de cran (fixes)
+      const pts = [];
+      const seg = (r1, r2, a) => { const c = Math.cos(a), s = Math.sin(a); pts.push(r1 * c, r1 * s, 0, r2 * c, r2 * s, 0); };
+      const nTicks = 360 / DIAL.scaleStep;
+      for (let i = 0; i < nTicks; i++) seg(1, i % DIAL.longEvery === 0 ? DIAL.fineOut : 1 + (DIAL.fineOut - 1) / 2, (i / nTicks) * Math.PI * 2);
+      for (let i = 0; i < DIAL.snapRegions; i++) seg(DIAL.snapIn, DIAL.snapOut, (i / DIAL.snapRegions) * Math.PI * 2);
+      const scale = top(new THREE.LineSegments(segs(pts), lineMat(0xffffff, 0.9)));
+      // rayon de référence (vers le zéro) + rayon courant + arc parcouru
+      const dg = new THREE.BufferGeometry();
+      dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array((2 + 96) * 2 * 3), 3));
+      const dyn = top(new THREE.LineSegments(dg, lineMat(0xffffff)));
+      g.add(circ, grab, scale, dyn);
+      root.add(g);
+      rings[ax] = { g, circ, grab, scale, dyn, color: COLORS[ax] };
     }
-    const nTicks = 360 / DIAL.scaleStep;
-    for (let i = 0; i < nTicks; i++) seg(1, i % DIAL.longEvery === 0 ? 1.1 : 1.05, (i / nTicks) * Math.PI * 2); // graduation
-    for (let i = 0; i < DIAL.snapRegions; i++) seg(DIAL.snapIn, DIAL.snapOut, (i / DIAL.snapRegions) * Math.PI * 2); // rayons de cran 45°
-    const mat = () => new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.9 });
-    const sg = new THREE.BufferGeometry();
-    sg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
-    const dial = new THREE.Group();
-    const scale = new THREE.LineSegments(sg, mat());
-    // partie mobile : rayon de départ, rayon courant et arc de l'angle parcouru
-    const dg = new THREE.BufferGeometry();
-    dg.setAttribute('position', new THREE.BufferAttribute(new Float32Array((2 + 96) * 2 * 3), 3));
-    const dyn = new THREE.LineSegments(dg, new THREE.LineBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true, opacity: 0.95 }));
-    for (const l of [scale, dyn]) { l.renderOrder = 998; l.frustumCulled = false; dial.add(l); }
-    dial.visible = false;
-    this.scene.add(dial);
     const tip = document.createElement('div');
     tip.className = 'rot-dial-tip';
     tip.style.cssText = 'position:absolute;pointer-events:none;display:none;z-index:6;padding:3px 7px;border-radius:3px;background:rgba(30,30,30,.82);color:#fff;font:12px/1.3 system-ui,sans-serif;white-space:nowrap';
     if (getComputedStyle(this.container).position === 'static') this.container.style.position = 'relative';
     this.container.appendChild(tip);
-    this._dial = { group: dial, dyn, tip, drag: null, ptr: null };
+    this._dial = { root, rings, tip, drag: null, ptr: null, R: 0 };
     r.domElement.addEventListener('pointermove', (e) => { this._dial.ptr = e; }, true);
     r.domElement.addEventListener('pointerdown', (e) => { this._dial.ptr = e; }, true);
     this.gizmo.addEventListener('mouseDown', () => {
       const ax = this.gizmo.axis;
       if (this.mode !== 'rotate' || !['X', 'Y', 'Z'].includes(ax) || !this.gizmo.object) return;
       const p = this._dialPolar(ax, this._dial.ptr);
-      // anneau vu par la tranche : pas d'angle lisible, on laisse TransformControls tourner (crans de 5°)
+      // cercle vu par la tranche : pas d'angle lisible, on laisse TransformControls tourner (crans de 5°)
       if (!p) { this.gizmo.rotationSnap = THREE.MathUtils.degToRad(5); return; }
-      this._dial.drag = { axis: ax, q0: this.gizmo.object.quaternion.clone(), theta0: p.theta, last: p.theta, acc: 0, angle: 0, ok: true };
+      this._dial.drag = { axis: ax, q0: this.gizmo.object.quaternion.clone(), last: p.theta, acc: 0, angle: 0, ok: true };
     });
     this.gizmo.addEventListener('mouseUp', () => { this._dial.drag = null; this.gizmo.rotationSnap = null; });
   }
 
-  // repère du plan de rotation : u × w = axe (sens direct, comme setFromAxisAngle)
+  // repère du plan de rotation : u × w = axe (sens direct, comme setFromAxisAngle) ; u = direction du zéro
   _dialBasis(ax) {
     const V = (x, y, z) => new THREE.Vector3(x, y, z);
-    return { X: [V(0, 1, 0), V(0, 0, 1), V(1, 0, 0)], Y: [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)], Z: [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)] }[ax];
+    return { X: [V(0, 0, 1), V(0, -1, 0), V(1, 0, 0)], Y: [V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)], Z: [V(1, 0, 0), V(0, 1, 0), V(0, 0, 1)] }[ax];
   }
 
-  // rayon de l'anneau du gizmo en mm (même calcul que TransformControls)
-  _dialRadius(center) {
-    const cam = this.camera;
-    const camPos = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
-    const factor = center.distanceTo(camPos) * Math.min(1.9 * Math.tan(Math.PI * cam.fov / 360) / cam.zoom, 7);
-    return 0.5 * factor * this.gizmo.size / 4;
-  }
+  // rayon des cercles en mm (fixé par _syncGizmoSize)
+  _dialRadius() { return this._dial?.R || 1; }
 
   // position de la souris dans le plan de rotation : angle et distance au centre (en fraction du rayon)
   _dialPolar(ax, e) {
@@ -377,14 +391,14 @@ export class Plate {
     const rc = this.renderer.domElement.getBoundingClientRect();
     const ndc = new THREE.Vector2(((e.clientX - rc.left) / rc.width) * 2 - 1, -((e.clientY - rc.top) / rc.height) * 2 + 1);
     const rc2 = new THREE.Raycaster(); rc2.setFromCamera(ndc, this.camera);
-    if (Math.abs(rc2.ray.direction.dot(n)) < 0.06) return null; // anneau vu par la tranche
+    if (Math.abs(rc2.ray.direction.dot(n)) < 0.06) return null; // cercle vu par la tranche
     const hit = rc2.ray.intersectPlane(new THREE.Plane().setFromNormalAndCoplanarPoint(n, c), new THREE.Vector3());
     if (!hit) return null;
     const v = hit.sub(c);
-    return { theta: Math.atan2(v.dot(w), v.dot(u)), rr: v.length() / this._dialRadius(c) };
+    return { theta: Math.atan2(v.dot(w), v.dot(u)), rr: v.length() / this._dialRadius() };
   }
 
-  // remplace la rotation « au glisser » de TransformControls par un suivi angulaire autour de l'anneau, avec crans
+  // remplace la rotation « au glisser » de TransformControls par le suivi angulaire d'Orca, avec ses crans
   _dialApply() {
     const d = this._dial.drag, o = this.gizmo.object;
     if (!d || !o) return;
@@ -396,10 +410,9 @@ export class Plate {
       const cfg = this._dialCfg;
       let step = 0;
       if (p.rr >= cfg.snapIn && p.rr <= cfg.snapOut) step = 360 / cfg.snapRegions;
-      else if (p.rr > 1) step = cfg.scaleStep;
+      else if (p.rr >= 1 && p.rr <= cfg.fineOut) step = cfg.scaleStep;
       const deg = THREE.MathUtils.radToDeg(d.acc);
       d.angle = THREE.MathUtils.degToRad(step ? Math.round(deg / step) * step : deg);
-      d.snapped = !!step;
     }
     const n = this._dialBasis(d.axis)[2].clone();
     const pq = o.parent ? o.parent.getWorldQuaternion(new THREE.Quaternion()).invert() : new THREE.Quaternion();
@@ -408,78 +421,75 @@ export class Plate {
     o.updateMatrixWorld(true);
   }
 
-  // Comme Orca : en mode Pivoter, l'anneau entoure la pièce (rayon = distance max d'un point de la pièce à son
-  // origine, indépendante de l'orientation) au lieu d'une taille fixe à l'écran ; figé pendant le glisser.
+  // rayon d'Orca : demi-diagonale de la boîte englobante + 5 mm (+ écart entre l'origine et le centre de la boîte,
+  // car ici la rotation se fait autour de l'origine de la pièce) ; la taille de TransformControls suit pour que les
+  // zones de clic tombent sur nos cercles. Figé pendant le glisser.
   _syncGizmoSize() {
-    const o = this.selected;
+    const o = this.selected, D = this._dial;
     let size = 0.9;
     if (this.mode === 'rotate' && o && !this.selectedTower && this.gizmo.object === o.group) {
-      if (this._dial?.drag) return;
-      const key = o.id + ':' + o.parts.length + ':' + o.group.scale.toArray().join(',');
-      if (this._reachKey !== key) {
-        this._reachKey = key;
-        let reach = 0;
-        for (const m of [o.mesh, ...o.parts.filter((pt) => pt.subtype === 'normal_part').map((pt) => pt.mesh)]) {
-          if (!m?.geometry) continue;
-          if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
-          const bs = m.geometry.boundingSphere;
-          m.updateMatrix();
-          const cen = bs.center.clone().applyMatrix4(m.matrix);
-          reach = Math.max(reach, cen.length() + bs.radius * Math.max(m.scale.x, m.scale.y, m.scale.z));
+      if (!D.drag) {
+        o.group.updateMatrixWorld(true);
+        const key = o.id + ':' + o.parts.length + ':' + o.group.matrixWorld.elements.join(',');
+        if (this._reachKey !== key) {
+          this._reachKey = key;
+          const b = new THREE.Box3().setFromObject(o.mesh);
+          for (const pt of o.parts) if (pt.subtype === 'normal_part') b.expandByObject(pt.mesh);
+          const c = b.getCenter(new THREE.Vector3());
+          D.R = b.getSize(new THREE.Vector3()).length() / 2 + this._dialCfg.offset + c.distanceTo(o.group.getWorldPosition(new THREE.Vector3()));
         }
-        this._reach = reach * Math.max(o.group.scale.x, o.group.scale.y, o.group.scale.z);
       }
       const c = o.group.getWorldPosition(new THREE.Vector3());
-      const unit = this._dialRadius(c) / this.gizmo.size; // rayon de l'anneau pour size = 1
-      if (unit > 0 && this._reach > 0) size = Math.min(8, Math.max(0.9, (this._reach * 1.08) / unit));
+      const cam = this.camera;
+      const camPos = new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
+      const factor = c.distanceTo(camPos) * Math.min(1.9 * Math.tan(Math.PI * cam.fov / 360) / cam.zoom, 7);
+      if (factor > 0 && D.R > 0) size = Math.max(0.02, D.R / (0.5 * factor / 4)); // anneau TC de rayon 0,5 × factor × size / 4
     }
-    if (Math.abs(this.gizmo.size - size) > 1e-3) this.gizmo.size = size;
+    if (Math.abs(this.gizmo.size - size) > 1e-4) this.gizmo.size = size;
   }
 
   _syncRotateDial() {
-    this._syncGizmoSize();
     const D = this._dial;
     if (!D) return;
+    this._syncGizmoSize();
     const o = this.gizmo.object;
-    const ax = D.drag ? D.drag.axis : this.gizmo.axis;
-    let show = this.mode === 'rotate' && !!o && this.gizmo.visible && ['X', 'Y', 'Z'].includes(ax) && !this.paint?.active && !this.selectedTower;
-    if (show && !D.drag) { // anneau vu par la tranche : pas de cadran
-      const dir = this.camera.getWorldDirection(new THREE.Vector3());
-      if (Math.abs(dir.dot(this._dialBasis(ax)[2])) < 0.06) show = false;
-    }
-    D.group.visible = show;
-    if (!show) { D.tip.style.display = 'none'; return; }
-    const c = o.getWorldPosition(new THREE.Vector3());
-    const R = this._dialRadius(c);
-    const [u, w, n] = this._dialBasis(ax);
-    D.group.position.copy(c);
-    // le zéro de la graduation est là où l'on saisit l'anneau (au survol : sous la souris), comme ça le trait de
-    // départ et les crans de 45° tombent toujours sur un trait de la graduation
-    let phi = 0;
-    if (D.drag) phi = D.drag.theta0;
-    else { const pp = this._dialPolar(ax, D.ptr); if (pp) phi = pp.theta; }
-    D.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, w, n)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), phi));
-    D.group.scale.setScalar(R);
-    // rayon de départ + rayon courant + arc (seulement pendant le glisser)
-    const a = D.dyn.geometry.attributes.position.array;
-    a.fill(0);
-    a[3] = 1; // rayon de référence (zéro)
-    if (D.drag?.ok) {
-      const t0 = 0, t1 = D.drag.angle;
-      a[3] = Math.cos(t0); a[4] = Math.sin(t0);
-      a[9] = Math.cos(t1); a[10] = Math.sin(t1);
-      const ar = 1.15;
-      for (let i = 0; i < 96; i++) {
-        const b1 = t0 + (D.drag.angle * i) / 96, b2 = t0 + (D.drag.angle * (i + 1)) / 96, k = (2 + i) * 6;
-        a[k] = ar * Math.cos(b1); a[k + 1] = ar * Math.sin(b1); a[k + 3] = ar * Math.cos(b2); a[k + 4] = ar * Math.sin(b2);
+    const on = this.mode === 'rotate' && !!o && this.gizmo.visible && !this.paint?.active && !this.selectedTower && this.gizmo.object === this.selected?.group;
+    D.root.visible = on;
+    if (!on) { D.tip.style.display = 'none'; return; }
+    D.root.position.copy(o.getWorldPosition(new THREE.Vector3()));
+    D.root.scale.setScalar(D.R);
+    const active = D.drag ? D.drag.axis : (['X', 'Y', 'Z'].includes(this.gizmo.axis) ? this.gizmo.axis : null);
+    const dragging = !!D.drag || (this.gizmo.dragging && this.gizmo.axis === active);
+    for (const ax of ['X', 'Y', 'Z']) {
+      const rg = D.rings[ax], isA = ax === active;
+      // pendant le glisser, Orca n'affiche que le cercle utilisé
+      rg.g.visible = !dragging || isA;
+      rg.circ.material.color.set(isA ? 0xffffff : rg.color);
+      rg.grab.material.color.set(isA ? 0x5ad35a : rg.color);
+      rg.scale.visible = isA;
+      const ang = isA && D.drag ? D.drag.angle : 0;
+      rg.grab.position.set(Math.cos(ang), Math.sin(ang), 0);
+      const a = rg.dyn.geometry.attributes.position.array;
+      a.fill(0);
+      if (isA) {
+        a[3] = 1; // rayon de référence vers le zéro
+        if (D.drag) {
+          a[9] = Math.cos(ang); a[10] = Math.sin(ang);
+          const ar = 1.15;
+          for (let i = 0; i < 96; i++) {
+            const b1 = (ang * i) / 96, b2 = (ang * (i + 1)) / 96, k = (2 + i) * 6;
+            a[k] = ar * Math.cos(b1); a[k + 1] = ar * Math.sin(b1); a[k + 3] = ar * Math.cos(b2); a[k + 4] = ar * Math.sin(b2);
+          }
+        }
       }
+      rg.dyn.geometry.attributes.position.needsUpdate = true;
     }
-    D.dyn.geometry.attributes.position.needsUpdate = true;
-    // bulle : axe et angle (pendant le glisser, l'angle parcouru ; au survol, 0)
+    // bulle comme Orca : « Y: 45.00 »
     const e = D.ptr;
-    if (!e) { D.tip.style.display = 'none'; return; }
-    const deg = D.drag ? THREE.MathUtils.radToDeg(D.drag.angle) : 0;
-    D.tip.textContent = `${ax} : ${deg.toFixed(1).replace('.', ',')}°`;
+    if (!active || !e) { D.tip.style.display = 'none'; return; }
+    let deg = D.drag ? THREE.MathUtils.radToDeg(D.drag.angle) % 360 : 0;
+    if (deg < 0) deg += 360;
+    D.tip.textContent = `${active}: ${deg.toFixed(2)}`;
     const rc = this.container.getBoundingClientRect();
     D.tip.style.left = (e.clientX - rc.left + 16) + 'px';
     D.tip.style.top = (e.clientY - rc.top - 30) + 'px';
