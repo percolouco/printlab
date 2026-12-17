@@ -898,6 +898,23 @@ function clearanceRadius(pi) {
   return (Number.isFinite(r) && r > 0 ? r : 40) / 2;
 }
 
+// Sans WebGL, three.js lève une exception et tout le Slicer reste vide : on le dit clairement.
+{
+  let gl = null;
+  try { const c = document.createElement('canvas'); gl = c.getContext('webgl2') || c.getContext('webgl'); } catch { /* ignoré */ }
+  if (!gl) {
+    const fr = !/^en/i.test(localStorage.getItem('slicer-lang') || document.documentElement.lang || 'fr');
+    const box = document.createElement('div');
+    box.className = 'webgl-missing';
+    box.style.cssText = 'position:fixed;inset:52px 0 0 0;z-index:9999;display:flex;align-items:center;justify-content:center;background:rgba(10,12,18,.92);color:#e8e8e8;font:15px/1.5 system-ui,sans-serif;padding:24px';
+    box.innerHTML = fr
+      ? '<div style="max-width:560px"><h2 style="margin:0 0 12px">3D indisponible dans ce navigateur</h2><p>Le Slicer a besoin de WebGL, que ce navigateur refuse d\'ouvrir.</p><ul><li>Firefox : Paramètres → Général → Performances → cocher « Utiliser l\'accélération graphique si disponible », puis redémarrer.</li><li>Dans <code>about:config</code>, <code>webgl.disabled</code> doit être à <code>false</code>.</li><li>Mettre à jour le pilote de la carte graphique.</li></ul><p>Test : <a style="color:#7fb0ff" href="https://get.webgl.org" target="_blank" rel="noopener">get.webgl.org</a></p></div>'
+      : '<div style="max-width:560px"><h2 style="margin:0 0 12px">3D unavailable in this browser</h2><p>The Slicer needs WebGL, which this browser refuses to start.</p><ul><li>Firefox: Settings → General → Performance → tick “Use hardware acceleration when available”, then restart.</li><li>In <code>about:config</code>, <code>webgl.disabled</code> must be <code>false</code>.</li><li>Update the graphics driver.</li></ul><p>Test: <a style="color:#7fb0ff" href="https://get.webgl.org" target="_blank" rel="noopener">get.webgl.org</a></p></div>';
+    document.body.appendChild(box);
+    throw new Error('WebGL indisponible');
+  }
+}
+
 let plateReady = false;   // la boucle de rendu démarre dans le constructeur, avant que « plate » existe
 const plate = new Plate($('viewport'), {
   colourOf: (ext) => S.filaments[(ext || 1) - 1]?.colour || '#cccccc',

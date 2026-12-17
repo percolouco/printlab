@@ -32,6 +32,7 @@ versions selon [SemVer](https://semver.org/lang/fr/).
   n'est plus découpé en double. Les photos MakerWorld (servies sans type d'image) sont gardées.
 
 ### Corrigé
+- Slicer : sans WebGL (accélération graphique coupée, pilote bloqué), un message explique comment réactiver la 3D au lieu d'un écran vide.
 - Recherche Thingiverse : Cloudflare bloquait l'API depuis le serveur (empreinte TLS de Chrome via curl_cffi).
 
 - **Notifications Web Push**, envoyées directement par PrintLab sans Home Assistant : Paramètres → Alertes →
