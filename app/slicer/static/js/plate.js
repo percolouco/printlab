@@ -408,7 +408,36 @@ export class Plate {
     o.updateMatrixWorld(true);
   }
 
+  // Comme Orca : en mode Pivoter, l'anneau entoure la pièce (rayon = distance max d'un point de la pièce à son
+  // origine, indépendante de l'orientation) au lieu d'une taille fixe à l'écran ; figé pendant le glisser.
+  _syncGizmoSize() {
+    const o = this.selected;
+    let size = 0.9;
+    if (this.mode === 'rotate' && o && !this.selectedTower && this.gizmo.object === o.group) {
+      if (this._dial?.drag) return;
+      const key = o.id + ':' + o.parts.length + ':' + o.group.scale.toArray().join(',');
+      if (this._reachKey !== key) {
+        this._reachKey = key;
+        let reach = 0;
+        for (const m of [o.mesh, ...o.parts.filter((pt) => pt.subtype === 'normal_part').map((pt) => pt.mesh)]) {
+          if (!m?.geometry) continue;
+          if (!m.geometry.boundingSphere) m.geometry.computeBoundingSphere();
+          const bs = m.geometry.boundingSphere;
+          m.updateMatrix();
+          const cen = bs.center.clone().applyMatrix4(m.matrix);
+          reach = Math.max(reach, cen.length() + bs.radius * Math.max(m.scale.x, m.scale.y, m.scale.z));
+        }
+        this._reach = reach * Math.max(o.group.scale.x, o.group.scale.y, o.group.scale.z);
+      }
+      const c = o.group.getWorldPosition(new THREE.Vector3());
+      const unit = this._dialRadius(c) / this.gizmo.size; // rayon de l'anneau pour size = 1
+      if (unit > 0 && this._reach > 0) size = Math.min(8, Math.max(0.9, (this._reach * 1.08) / unit));
+    }
+    if (Math.abs(this.gizmo.size - size) > 1e-3) this.gizmo.size = size;
+  }
+
   _syncRotateDial() {
+    this._syncGizmoSize();
     const D = this._dial;
     if (!D) return;
     const o = this.gizmo.object;
@@ -424,13 +453,19 @@ export class Plate {
     const R = this._dialRadius(c);
     const [u, w, n] = this._dialBasis(ax);
     D.group.position.copy(c);
-    D.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, w, n));
+    // le zéro de la graduation est là où l'on saisit l'anneau (au survol : sous la souris), comme ça le trait de
+    // départ et les crans de 45° tombent toujours sur un trait de la graduation
+    let phi = 0;
+    if (D.drag) phi = D.drag.theta0;
+    else { const pp = this._dialPolar(ax, D.ptr); if (pp) phi = pp.theta; }
+    D.group.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, w, n)).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), phi));
     D.group.scale.setScalar(R);
     // rayon de départ + rayon courant + arc (seulement pendant le glisser)
     const a = D.dyn.geometry.attributes.position.array;
     a.fill(0);
+    a[3] = 1; // rayon de référence (zéro)
     if (D.drag?.ok) {
-      const t0 = D.drag.theta0, t1 = t0 + D.drag.angle;
+      const t0 = 0, t1 = D.drag.angle;
       a[3] = Math.cos(t0); a[4] = Math.sin(t0);
       a[9] = Math.cos(t1); a[10] = Math.sin(t1);
       const ar = 1.15;
