@@ -6,6 +6,10 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Slicer, outil **Pivoter comme Orca** : au survol d'un anneau, cadran gradué (traits tous les 5°, rayons à 45°) et bulle
+  « axe : angle ». La pièce suit la souris autour de l'anneau ; dans la zone intérieure (1/3 à 2/3 du rayon) elle tourne
+  par crans de 45°, au-delà de l'anneau par crans de 5°, librement entre les deux. Rotation au-delà de 180° possible.
+  Anneau vu par la tranche : rotation de TransformControls avec crans de 5°.
 - Boutique : **variantes Matière × Couleur tirées du stock** (`app/boutique_stock.py`). Une fiche variable portant la méta
   `_printlab_mats` (grammes et prix par matière) reçoit une variante par bobine active des marques retenues (réglage
   `shop_vendors`, Bambu Lab par défaut) ; la finition devient une matière de vente (« PLA mat », « PLA Silk », « PLA Marbre »),
