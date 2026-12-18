@@ -5,7 +5,7 @@
 (function () {
   'use strict';
   var KEYS = ['pl-theme', 'pl-dash-days', 'pl-msites', 'slicer-lang', 'slicer-folded',
-    'slicer-keymap', 'slicer-tour-done', 'orca-web-state-v1'];
+    'slicer-keymap', 'slicer-tour-done', 'orca-web-state-v1', 'slicer-bed-lock'];
   var META = 'pl-sync-meta';   // horodatage local de chaque clé (non synchronisé)
   var LEGACY = 2;               // valeur présente avant la synchronisation : plus ancienne que toute modification datée
   var EMPTY = 1;                // projet Slicer vide enregistré automatiquement : ne doit jamais écraser un vrai projet

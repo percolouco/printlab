@@ -6,6 +6,7 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 ## [Non publié]
 
 ### Ajouté
+- Slicer : **cadenas** à côté du type de plateau. Fermé, le plateau reste celui posé sur l'imprimante : un projet .3mf ouvert ou les réglages d'un plateau ne peuvent plus le changer (avertissement si le projet en prévoyait un autre). Réglage partagé entre appareils.
 - Slicer, outil **Pivoter comme Orca** (GLGizmoRotate) : trois cercles complets X/Y/Z autour de la pièce (rayon =
   demi-diagonale de la boîte englobante + 5 mm) avec une poignée sur le zéro, à la place des demi-anneaux et des anneaux
   extérieurs de TransformControls. Au survol ou au glisser d'un cercle : graduation fixe (trait tous les 5°, long tous
@@ -84,6 +85,7 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 ## [1.3.0] — 2026-11-21
 
 ### Ajouté
+- Slicer : **cadenas** à côté du type de plateau. Fermé, le plateau reste celui posé sur l'imprimante : un projet .3mf ouvert ou les réglages d'un plateau ne peuvent plus le changer (avertissement si le projet en prévoyait un autre). Réglage partagé entre appareils.
 - **Appli installable (PWA)** : icône sur l'écran d'accueil (iOS, Android), plein écran, barre d'onglets en bas sur téléphone,
   session prolongée à chaque utilisation.
 - Lecture des puces d'origine Bambu Lab documentée : elle repose sur le micrologiciel de Box et le module Klipper du projet
@@ -97,6 +99,7 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 ## [1.2.0] — 2026-11-21
 
 ### Ajouté
+- Slicer : **cadenas** à côté du type de plateau. Fermé, le plateau reste celui posé sur l'imprimante : un projet .3mf ouvert ou les réglages d'un plateau ne peuvent plus le changer (avertissement si le projet en prévoyait un autre). Réglage partagé entre appareils.
 - **Séchage au lancement d'une impression** : dans la fenêtre « Lancer l'impression », sécher la Box **avant** (l'impression
   démarre automatiquement à la fin du séchage, avec une alerte) ou **pendant** l'impression. Température et durée proposées
   selon les matières du fichier ; impression programmée visible et annulable sur la page Box.
@@ -112,6 +115,7 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 ## [1.1.0] — 2026-11-20
 
 ### Ajouté
+- Slicer : **cadenas** à côté du type de plateau. Fermé, le plateau reste celui posé sur l'imprimante : un projet .3mf ouvert ou les réglages d'un plateau ne peuvent plus le changer (avertissement si le projet en prévoyait un autre). Réglage partagé entre appareils.
 - **Interface en anglais** : bouton EN / FR dans la barre du haut, pour toute l'application, Slicer compris
   (langue du navigateur par défaut). Pages, fenêtres, confirmations, messages d'erreur du serveur et contenus de l'Atelier.
 - Dates et nombres affichés au format de la langue choisie.
@@ -122,6 +126,7 @@ versions selon [SemVer](https://semver.org/lang/fr/).
 Première version publique.
 
 ### Ajouté
+- Slicer : **cadenas** à côté du type de plateau. Fermé, le plateau reste celui posé sur l'imprimante : un projet .3mf ouvert ou les réglages d'un plateau ne peuvent plus le changer (avertissement si le projet en prévoyait un autre). Réglage partagé entre appareils.
 - Gestion des bobines, filaments et fabricants : assistant avec catalogue intégré (SpoolmanDB), pesée, fiabilité du poids,
   photos officielles, historique modifiable, export CSV, alertes de stock bas.
 - Factures PDF : lecture, récapitulatif à valider, intégration au stock avec le prix réellement payé.

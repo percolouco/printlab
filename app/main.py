@@ -158,7 +158,7 @@ def apple_icon():
 # Le navigateur garde une copie (localStorage) ; static/prefsync.js la synchronise avec ce stockage serveur, clé par
 # clé, la plus récente gagnant (horodatage côté client). Seules les clés listées ici sont acceptées.
 UI_PREF_KEYS = {"pl-theme", "pl-dash-days", "pl-msites", "slicer-lang", "slicer-folded",
-                "slicer-keymap", "slicer-tour-done", "orca-web-state-v1"}
+                "slicer-keymap", "slicer-tour-done", "orca-web-state-v1", "slicer-bed-lock"}
 UI_PREF_MAX = 20 * 1024 * 1024
 
 

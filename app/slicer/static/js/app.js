@@ -125,7 +125,7 @@ async function applySnapshot(snap) {
     S.ov = snap.ov; S.flush = snap.flush || null; S.flushMult = snap.flushMult ?? null; S.wipeTower = snap.wipeTower || [];
     S.layerGcodes = snap.layerGcodes || {}; S.calibPost = snap.calibPost || null; S.filaments = snap.filaments; S.plateSettings = snap.plateSettings || {};
     S.level = snap.level ?? S.level; S.advanced = S.level > 0; $('level-sel').value = S.level;
-    S.bedType = snap.bedType || S.bedType; $('sel-bed').value = S.bedType; bedTypeWarning();
+    S.bedType = snap.bedType || S.bedType; $('sel-bed').value = S.bedType; applyBedLock(); bedTypeWarning();
     while (S.ov.filament.length < S.filaments.length) S.ov.filament.push({});
     await Promise.all(S.filaments.map((f) => resolveProfile('filament', f.profile)));
     if (snap.process !== S.process) await setProcess(snap.process, true);
@@ -948,7 +948,41 @@ function fillBedTypes(mcfg) {
   const def = d.enum.find((v) => v === scalar(mcfg?.default_bed_type)) || (d.enum.includes('Textured PEI Plate') ? 'Textured PEI Plate' : d.default);
   if (!S.bedType || !d.enum.includes(S.bedType)) S.bedType = def;
   sel.value = S.bedType;
+  applyBedLock();
   bedTypeWarning();
+}
+
+// Plateau verrouillé (cadenas) : la plaque se change à la main sur l'imprimante, donc ni un projet .3mf chargé
+// ni les réglages d'un plateau ne doivent la modifier en silence. Synchronisé entre appareils (prefsync.js).
+const BED_LOCK_KEY = 'slicer-bed-lock';
+const bedLock = () => { try { return localStorage.getItem(BED_LOCK_KEY) || ''; } catch { return ''; } };
+const bedLabel = (v) => [...$('sel-bed').options].find((o) => o.value === v)?.textContent || v;
+function applyBedLock() {
+  const sel = $('sel-bed'), btn = $('bed-lock'), lk = bedLock();
+  const on = !!lk && [...sel.options].some((o) => o.value === lk);
+  if (on) { S.bedType = lk; sel.value = lk; }
+  sel.disabled = on;
+  if (btn) {
+    btn.classList.toggle('on', on);
+    btn.innerHTML = icon(on ? 'lock' : 'unlock', 15);
+    btn.title = on ? `Plateau verrouillé sur « ${bedLabel(lk)} » : un projet chargé ne peut plus le changer. Cliquer pour déverrouiller.`
+      : 'Verrouiller le type de plateau sur la plaque posée sur l\'imprimante';
+  }
+  return on;
+}
+function toggleBedLock() {
+  try { if (bedLock()) localStorage.removeItem(BED_LOCK_KEY); else localStorage.setItem(BED_LOCK_KEY, S.bedType || $('sel-bed').value); } catch { /* stockage indisponible */ }
+  const on = applyBedLock();
+  toast(on ? `Plateau verrouillé sur « ${bedLabel(S.bedType)} »` : 'Plateau déverrouillé', 'ok', 2500);
+  Object.values(S.jobs).forEach((j) => { if (j) j.stale = true; });
+  bedTypeWarning(); renderPlates(); saveLocal();
+}
+// projet chargé : on garde la plaque verrouillée et on prévient si le projet en prévoyait une autre
+function keepLockedBed(wanted) {
+  const lk = bedLock();
+  if (!lk || !wanted || wanted === lk) return false;
+  toast(`Ce projet était prévu pour le plateau « ${bedLabel(wanted)} » : plateau verrouillé, « ${bedLabel(lk)} » est conservé.`, 'warn', 9000);
+  return true;
 }
 
 const BED_TEMP_KEY = { 'Cool Plate': 'cool_plate_temp', 'Engineering Plate': 'eng_plate_temp', 'High Temp Plate': 'hot_plate_temp',
@@ -972,6 +1006,13 @@ function bedTypeWarning() {
   el.classList.toggle('hidden', !bad.length);
 }
 
+// réglages du plateau envoyés à la découpe : avec le cadenas, son type de plateau propre est ignoré
+function plateSettingsFor(pi) {
+  const v = { ...(S.plateSettings[pi] || {}) };
+  if (bedLock()) delete v.bed_type;
+  return v;
+}
+
 // ---------- réglages du plateau (boîte « Réglages du plateau » d'Orca) ----------
 function plateSettingsModal(i) {
   const cur = S.plateSettings[i] || {};
@@ -979,7 +1020,7 @@ function plateSettingsModal(i) {
   const opts = (d, v) => `<option value="">Comme le projet</option>` + (d?.enum || []).map((x, k) => `<option value="${esc(x)}" ${x === v ? 'selected' : ''}>${esc(d.enum_labels?.[k] || x)}</option>`).join('');
   const wrap = document.createElement('form');
   wrap.innerHTML = `<p class="muted small">Réglages propres à ${esc(plateLabel(i))}, enregistrés dans le projet .3mf comme dans Orca.</p>
-    <label>Type de plateau<select name="bed_type">${opts(bt, cur.bed_type)}</select></label>
+    <label>Type de plateau<select name="bed_type" ${bedLock() ? `disabled title="Plateau verrouillé sur « ${esc(bedLabel(bedLock()))} »"` : ''}>${opts(bt, bedLock() ? '' : cur.bed_type)}</select></label>
     <label style="margin-top:8px">Séquence d'impression<select name="print_sequence">${opts(seq, cur.print_sequence)}</select></label>
     <label style="margin-top:8px">Vase spirale<select name="spiral_mode"><option value="">Comme le projet</option><option value="1" ${cur.spiral_mode === '1' ? 'selected' : ''}>Oui</option><option value="0" ${cur.spiral_mode === '0' ? 'selected' : ''}>Non</option></select></label>
     <div class="row gap" style="justify-content:flex-end;margin-top:12px"><button class="btn primary">Enregistrer</button></div>`;
@@ -987,7 +1028,8 @@ function plateSettingsModal(i) {
   wrap.onsubmit = (e) => {
     e.preventDefault();
     const v = {};
-    for (const k of ['bed_type', 'print_sequence', 'spiral_mode']) if (wrap[k].value) v[k] = wrap[k].value;
+    for (const k of ['bed_type', 'print_sequence', 'spiral_mode']) if (wrap[k].value && !wrap[k].disabled) v[k] = wrap[k].value;
+    if (bedLock() && cur.bed_type) v.bed_type = cur.bed_type;   // conservé dans le projet, ignoré tant que le cadenas est fermé
     if (Object.keys(v).length) S.plateSettings[i] = v; else delete S.plateSettings[i];
     if (S.jobs[i]) S.jobs[i].stale = true;
     md.close(); renderPlates(); saveLocal();
@@ -2542,6 +2584,7 @@ async function addModifierModal(preset) {
 // ---------- découpe ----------
 function buildOverrides() {
   const ov = { ...S.ov.machine, ...S.ov.process };
+  if (bedLock()) S.bedType = bedLock();
   if (S.bedType) ov.curr_bed_type = S.bedType;
   if (S.flushMult != null) ov.flush_multiplier = [S.flushMult];
   Object.assign(ov, mixedOverrides());
@@ -2572,7 +2615,7 @@ async function slice(pi = plate.current, { show = true, ask = true } = {}) {
   const maxExt = Math.max(...mine.map((o) => o.extruder));
   if (maxExt > S.filaments.length) { toast('Un objet utilise un filament qui n\'existe plus', 'err'); return false; }
   // objets envoyés dans la grille de plateaux, comme dans un projet Orca : même G-code qu'Orca, au point de départ près
-  const body = { ...sliceBody(plate.serialize(pi, false), plate.plateNames[pi] || S.projectName || `Plateau ${pi + 1}`), plate_index: pi, plate_count: plate.plateCount, plate_settings: S.plateSettings[pi] || {} };
+  const body = { ...sliceBody(plate.serialize(pi, false), plate.plateNames[pi] || S.projectName || `Plateau ${pi + 1}`), plate_index: pi, plate_count: plate.plateCount, plate_settings: plateSettingsFor(pi) };
   const label = plate.plateCount > 1 ? `Découpe de ${plateLabel(pi)}` : 'Découpe en cours';
   busy(label + '…');
   const t0 = Date.now();
@@ -3055,7 +3098,9 @@ async function openProject3mf(file) {
     S.wipeTower = Array.isArray(po.wipe_tower_x) ? po.wipe_tower_x.map((x, i) => [+x, +((po.wipe_tower_y || [])[i] ?? 0)]) : [];
     await Promise.all(fils.map((f) => resolveProfile('filament', f.profile)));
     renderFilaments();
-    if (d.bed_type && optDef('curr_bed_type')?.enum?.includes(d.bed_type)) { S.bedType = d.bed_type; $('sel-bed').value = S.bedType; }
+    const plateBeds = d.plates.map((p) => p.settings?.bed_type).filter(Boolean);
+    if (!keepLockedBed(d.bed_type || plateBeds[0]) && d.bed_type && optDef('curr_bed_type')?.enum?.includes(d.bed_type)) { S.bedType = d.bed_type; $('sel-bed').value = S.bedType; }
+    applyBedLock();
     bedTypeWarning();
     // plateaux : chaque objet est replacé sur son plateau, dans la grille de cette imprimante
     const np = Math.max(1, d.plates.length);
@@ -3637,6 +3682,7 @@ function bind() {
   $('tick-add').onclick = addTick;
   window.addEventListener('resize', () => requestAnimationFrame(drawTickMarks));
   $('sel-bed').onchange = (e) => { S.bedType = e.target.value; bedTypeWarning(); saveLocal(); };
+  $('bed-lock').onclick = toggleBedLock;
   $('level-sel').onchange = (e) => { S.level = +e.target.value; S.advanced = S.level > 0; renderPanel(); saveLocal(); };
   $('profiles-btn').onclick = () => profilesModal('process');
   $('modified-btn').onclick = modifiedModal;
