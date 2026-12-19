@@ -13,3 +13,14 @@
 - **Sans dépendance après une mise à jour QIDI** : la section `[eject_slot_fix]` est dans `eject_slot_fix.cfg`, à côté du code, et `printer.cfg` l'inclut par un motif (`*.cfg`).
   Klipper accepte un motif qui ne trouve rien : si la mise à jour efface le dossier, Klipper démarre normalement, sans le correctif. Si elle le garde, le correctif continue de fonctionner.
   Vérifié avec le parseur de config de Klipper (dossier présent / dossier effacé).
+
+## box_eject_rapide — éjection sans parcage et déchargement à froid (2026-12-19)
+
+Idées reprises de [Valve Oil](https://github.com/thelegendtubaguy/valve-oil) (GPL-3 : `box_eject.py`, `cold_cut.py`, `box_flow_recovery.py`), réécrites en version minimale sans dépendre de Valve Oil.
+
+- **Fil seulement dans la Box** (flux QIDI 4 = `BOX_EJECT` seul) : QIDI fait l'origine X/Y et envoie la tête à la goulotte avant ET après le rembobinage. Le module retire ces `MOVE_TO_TRASH` : seule la Box bouge.
+- **Fil dans la tête, hors impression** (flux 3 = décharger, 5 et 11 = éjecter) : plus de chauffe. Les `M109` sont sautés, les rétractions sont permises buse froide (l'extrusion reste refusée sous `min_extrude_temp`), la tête va droit au coupe-fil, sans attente ni essuyage à la fin. Avant la coupe, la buse est remontée à 10 mm si elle était plus bas.
+- **Pendant une impression ou une pause** : comportement QIDI inchangé.
+- **Garde-fous** : actif seulement si `multi_color_controller.so` a l'empreinte connue (01.01.07.02, `f87e3141…`), sinon il ne fait rien et le dit dans klippy.log. Toute erreur interne laisse QIDI faire. État lisible : objet `box_eject_rapide` (`active`, `reason`, compteurs). Options `sans_parcage` / `froid` dans `box_eject_rapide.cfg`.
+- **Installation** : dossier `box_eject_rapide/` dans `~/klipper/klippy/extras/`, puis dans `printer.cfg` `[include /home/qidi/klipper/klippy/extras/box_eject_rapide/*.cfg]` (motif : si une MAJ efface le dossier, Klipper démarre normalement), puis `FIRMWARE_RESTART`.
+- **Piège rencontré** : ne jamais donner à un module un attribut `stats` : `extras/statistics.py` appelle `obj.stats(eventtime)` sur tout objet qui en a un, et un dict à cet endroit met Klipper en shutdown.
