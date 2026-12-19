@@ -1,5 +1,7 @@
 # Correctifs côté imprimante (QIDI Max 4)
 
+> **19/12/2026 : Valve Oil complet est installé sur la Max 4.** Les deux correctifs ci-dessous ont été retirés de l'imprimante (Valve Oil fait la même chose) ; ils restent ici pour mémoire.
+
 ## eject_slot_fix.py — déchargement Box qui met Klipper en shutdown
 
 - **Symptôme** : « Décharger » un slot de la QIDI Box → `!! Internal error on command:"EJECT_FILAMENT_CONTROL"`, Klipper en shutdown
