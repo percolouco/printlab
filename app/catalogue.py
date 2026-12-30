@@ -185,7 +185,7 @@ def thing_info(tid):
     img = (d.get("default_image") or {}).get("url") or d.get("thumbnail")
     return d, {
         "url": d.get("public_url"), "title": d.get("name"), "author": creator.get("name"), "author_url": creator.get("public_url"),
-        "licence": d.get("license"), "verdict": licence_verdict(d.get("license"), bool(d.get("is_derivative")), anc_lic),
+        "licence": d.get("license"), "verdict": licence_verdict_any(d.get("license"), bool(d.get("is_derivative")), anc_lic),
         "remix_of": ", ".join(f"{a.get('name')} ({a.get('public_url')}, {l})" for a, l in zip(anc, anc_lic)) or None,
         "image": img, "likes": d.get("like_count"), "downloads": d.get("download_count")}
 
