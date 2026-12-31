@@ -4,8 +4,8 @@ Copies versionnées des mu-plugins installés dans `wp-content/mu-plugins/` de l
 
 - `boutique-variantes.php` : variantes Matière × Couleur (seuil AJAX, matières toujours cliquables).
 - `boutique-couleurs.php` : lien « Choisir sa couleur » et fenêtre du nuancier.
-- `boutique-style.php` + `boutique-style/style.css` : identité propre « vert atelier + lin, laiton en accent »
-  (#1F3A33 / #F4EFE6 / #C9973B), motif « lignes de couche » horizontal, cartes arrondies avec filet laiton au survol,
+- `boutique-style.php` + `boutique-style/style.css` : identité propre : noir, blanc, menthe en accent
+  (#17181A / #FFFFFF / #5AD3A1, bloc « couleurs » en haut du fichier), motif « lignes de couche » horizontal, cartes arrondies avec filet d'accent au survol,
   titres en Bricolage Grotesque, texte en Geist, et bouton thème clair/sombre dans le header. Par défaut le thème suit
   l'OS (`prefers-color-scheme`) ; le choix du visiteur est mémorisé (`localStorage` `bt-theme`). La palette Kadence
   (`--global-paletteN`) est branchée sur les variables `--bt-*`.

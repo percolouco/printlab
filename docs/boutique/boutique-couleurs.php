@@ -37,7 +37,7 @@ dialog.pl-dialog::backdrop{background:rgba(20,20,20,.55)}
 .pl-dialog-head button{background:none;border:0;font-size:1.6em;line-height:1;cursor:pointer;color:#555;padding:0 4px}
 .pl-dialog-body{padding:4px 20px 22px}
 .pl-dialog .pl-col{cursor:pointer;transition:border-color .15s,transform .15s}
-.pl-dialog .pl-col:hover{border-color:#d9773a;transform:translateY(-2px)}
+.pl-dialog .pl-col:hover{border-color:var(--bt-accent,#5AD3A1);transform:translateY(-2px)}
 .pl-dialog .pl-col.pl-current{border-color:#222;box-shadow:0 0 0 1px #222}
 </style>
 <?php }

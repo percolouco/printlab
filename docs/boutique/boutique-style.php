@@ -1,7 +1,7 @@
 <?php
 /**
- * Plugin Name: Boutique — style « vert atelier / lin / laiton » + thème clair/sombre
- * Description: Polices auto-hébergées (Bricolage Grotesque, Geist), palette vert atelier + lin, laiton en accent,
+ * Plugin Name: Boutique — style noir / blanc / menthe + thème clair/sombre
+ * Description: Polices auto-hébergées (Bricolage Grotesque, Geist), palette noir + blanc, menthe en accent (bloc « couleurs » de style.css),
  *              motif « lignes de couche », et bouton clair/sombre dans le header (suit l'OS par défaut).
  */
 if (!defined('ABSPATH')) exit;
