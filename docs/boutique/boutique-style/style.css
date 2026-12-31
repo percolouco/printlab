@@ -62,6 +62,7 @@ a:hover{color:var(--bt-accent2)}
 .mobile-toggle-open-container .menu-toggle-open,.drawer-toggle{color:var(--bt-text)!important}
 #mobile-drawer .drawer-inner{background:var(--bt-surface)!important}
 #mobile-drawer a{color:var(--bt-text2)!important}
+#mobile-drawer .drawer-sub-toggle{color:var(--bt-text)!important}
 
 /* Bouton clair/sombre (même principe que HouseHub) */
 .bt-theme-item{display:flex;align-items:center;margin-left:16px}
