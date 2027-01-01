@@ -200,11 +200,12 @@ def sync_product(wc_id, product=None):
     catalogue.woo("PUT", f"products/{wc_id}", json=upd)
 
     create, update = [], []
+    poids = {b: catalogue.woo_weight(m.get("g")) for b, m in mats.items()}
     for k, o in want.items():
         m = mats[o["base"]]
         status = "instock" if o["rest"] >= float(m.get("g") or 0) + margin else "outofstock"
         body = {"regular_price": f"{float(m['price']):.2f}", "stock_status": status, "manage_stock": False,
-                "weight": f"{(float(m.get('g') or 0) + 60) / 1000:.3f}"}
+                "weight": poids[o["base"]]}
         if k in have:
             v = have[k]
             if v["stock_status"] != status or v["regular_price"] != body["regular_price"]:

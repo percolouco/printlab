@@ -663,6 +663,13 @@ def woo(method, path, **kw):
     return r.json()
 
 
+def woo_weight(g):
+    """Poids de la pièce seule, dans l'unité réglée dans la boutique (l'emballage est compté par le mode de livraison)."""
+    unit = woo("GET", "settings/products/woocommerce_weight_unit").get("value", "kg")
+    k = {"g": 1, "kg": 1000, "lbs": 453.592, "oz": 28.3495}.get(unit, 1000)
+    return f"{float(g or 0) / k:.0f}" if unit == "g" else f"{float(g or 0) / k:.3f}"
+
+
 def wp_media(path: Path, title, alt):
     r = httpx.post(WOO_URL + "/wp-json/wp/v2/media", auth=(WP_USER, WP_PASS), timeout=120, content=path.read_bytes(),
                    headers={"Content-Disposition": f'attachment; filename="{_safe(title)[:60]}.jpg"', "Content-Type": "image/jpeg"})
@@ -694,7 +701,7 @@ def product_payload(it, settings_value):
     g = (base or {}).get("g") or 0
     pay = {"name": it["name_fr"] or it["title"], "type": "simple", "status": "draft", "description": desc,
            "short_description": esc(it["pitch"] or ""), "regular_price": f"{base['ttc']:.2f}" if base else "",
-           "weight": f"{(g + p['packaging_g']) / 1000:.3f}",
+           "weight": woo_weight(g),
            "attributes": [{"name": "Matière", "visible": True, "variation": False, "options": mats or ["PLA"]}],
            "meta_data": [{"key": "_printlab_item", "value": str(it["id"])}, {"key": "_printlab_source", "value": it["url"]},
                          {"key": "_printlab_licence", "value": lic}]}
