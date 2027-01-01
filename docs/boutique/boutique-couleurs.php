@@ -71,10 +71,10 @@ add_action('wp_footer', function () {
   });
   dlg.querySelectorAll('.pl-mat').forEach(function (s) {
     var n = s.querySelectorAll('.pl-col').length, sp = s.querySelector('h2 span');
-    if (!n) s.remove(); else if (sp) sp.textContent = n + ' couleur' + (n > 1 ? 's' : '');
+    if (!n) s.remove(); else if (sp) sp.textContent = n + ' <?php echo esc_js(bt_txt('couleur')); ?>' + (n > 1 ? 's' : '');
   });
   var a = document.createElement('a');
-  a.href = '/nos-couleurs/'; a.className = 'boutique-choisir-couleur'; a.textContent = 'Choisir sa couleur ›';
+  a.href = '<?php echo esc_url(home_url('/nos-couleurs/')); ?>'; a.className = 'boutique-choisir-couleur'; a.textContent = '<?php echo esc_js(bt_txt('Choisir sa couleur ›')); ?>';
   ul.parentNode.insertBefore(a, ul.nextSibling);
   a.addEventListener('click', function (e) {
     e.preventDefault();

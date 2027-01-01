@@ -34,6 +34,9 @@ add_action('wp_head', function () {
     echo "</style>\n";
 }, 99);
 
+/* Texte écrit par le JavaScript : traduit si la boutique a une version anglaise (fonction bt_t), sinon laissé en français. */
+if (!function_exists('bt_txt')) { function bt_txt($s) { return function_exists('bt_t') ? bt_t($s) : $s; } }
+
 /* Bouton clair/sombre, placé dans le header (ordinateur et mobile). */
 add_action('wp_footer', function () { ?>
 <script>
@@ -41,9 +44,9 @@ add_action('wp_footer', function () { ?>
   var root=document.documentElement, KEY='bt-theme', mq=matchMedia('(prefers-color-scheme: dark)');
   function set(t,save){root.setAttribute('data-theme',t);if(save){try{localStorage.setItem(KEY,t);}catch(e){}}
     document.querySelectorAll('.bt-theme-switch').forEach(function(b){b.setAttribute('aria-pressed',t==='dark');
-      b.title=t==='dark'?'Passer en thème clair':'Passer en thème sombre';});}
+      b.title=t==='dark'?'<?php echo esc_js(bt_txt('Passer en thème clair')); ?>':'<?php echo esc_js(bt_txt('Passer en thème sombre')); ?>';});}
   function btn(){var b=document.createElement('button');b.type='button';b.className='bt-theme-switch';
-    b.setAttribute('aria-label','Basculer entre thème clair et sombre');
+    b.setAttribute('aria-label','<?php echo esc_js(bt_txt('Basculer entre thème clair et sombre')); ?>');
     b.innerHTML='<span class="bt-sun" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg></span>'
       +'<span class="bt-track"><span class="bt-thumb"></span></span>'
       +'<span class="bt-moon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg></span>';
